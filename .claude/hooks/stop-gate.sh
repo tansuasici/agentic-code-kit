@@ -21,8 +21,8 @@
 #
 # Fails closed: a gate state that exists but can't be read — a torn or edited
 # file, a python3 that doesn't run, a reader that errors — blocks with a message
-# saying how to reset it; so does a .hook-state that isn't writable, a result that
-# could not be recorded, and any unexpected error in this hook. A scope-wide
+# saying how to reset it; so does a result that could not be recorded, a .hook-state
+# that isn't writable when such results can't be noted elsewhere either, and any unexpected error in this hook. A scope-wide
 # failure whose files were all renamed or deleted still blocks.
 #
 # Stale files — changed after their check by Bash, a formatter or codegen, or
@@ -132,10 +132,22 @@ unrecorded_for() {
   fi
 }
 
+# cannot_record_in STATE_DIR — results of this session may be missing: the state dir
+# is read-only, and so is the marker quality-gate.sh notes such files in. While the
+# marker works, the files it lists are the ones to block on.
+cannot_record_in() {
+  [ -d "$1" ] && [ ! -w "$1" ] || return 1
+  if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
+    ! marker_trusted || [ ! -r "$MARKER" ] || [ ! -w "$MARKER" ]
+  else
+    [ ! -w "$(dirname "$MARKER")" ]
+  fi
+}
+
 root_has_state() {
   local h="$1/.hook-state"
   [ -f "$h/quality-gate-state.json" ] || [ -f "$h/quality-gate-files.tsv" ] \
-    || [ -f "$h/last_quality_gate.json" ] || { [ -d "$h" ] && [ ! -w "$h" ]; }
+    || [ -f "$h/last_quality_gate.json" ] || cannot_record_in "$h"
 }
 
 ACTIVE=""
@@ -275,7 +287,7 @@ summary_line() {
 root_lines() {
   local root="$1" hs="$1/.hook-state" tsv_out="" rem="" f config_ok=1
   local -a args
-  if [ -d "$hs" ] && [ ! -w "$hs" ]; then
+  if cannot_record_in "$hs" || { [ -d "$hs" ] && [ ! -w "$hs" ] && [ -n "$(unrecorded_for "$root")" ]; }; then
     printf 'unwritable\t%s\n' "$hs"
   fi
   if [ -f "$hs/quality-gate-files.tsv" ]; then

@@ -82,7 +82,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/python3.sh"
 _gate_state_py() {
   # UTF-8 in and out whatever the locale says: a non-ASCII path must not turn a
   # blocking verdict into an encoding error.
-  PYTHONIOENCODING=utf-8:surrogateescape PYTHONUTF8=1 python3 - "$@" <<'PY'
+  # An argument, not a here-document: bash 3.2 needs a temp file for those, and on
+  # a full disk a passed state would read as unreadable. No single quotes inside.
+  PYTHONIOENCODING=utf-8:surrogateescape PYTHONUTF8=1 python3 -c '
 import calendar, contextlib, fcntl, hashlib, json, os, sys, tempfile, time
 
 BLOCKING = ("failed", "timeout", "error")
@@ -108,7 +110,7 @@ def epoch(at):
         return None
 
 def load(path):
-    """The state, empty when there is none yet. A file that exists but can't be
+    """The state, empty when there is none yet. A file that exists but cannot be
     read raises Unreadable: treating it as empty would forget every failure."""
     try:
         with open(path, encoding="utf-8") as fh:
@@ -160,7 +162,7 @@ def visible(rec, sid):
     return sid == "-" or not sessions or "-" in sessions or sid in sessions
 
 def sessions_of(prev, sid):
-    """prev's sessions plus sid. A record from before sessions were kept is of an
+    """The sessions of prev plus sid. A record from before sessions were kept is of an
     unknown session."""
     s = list(prev.get("sessions") or (["-"] if prev else []))
     if sid not in s:
@@ -173,7 +175,7 @@ def classify(d, config_ok, sid):
     for path in sorted(d["files"]):
         rec = d["files"][path]
         if not visible(rec, sid) or not os.path.isfile(path):
-            continue  # another session's, or deleted since — nothing left to verify
+            continue  # of another session, or deleted since — nothing left to verify
         if rec.get("status") == "skipped":
             out.append(("unverified", {"file": path, "reason": rec.get("reason", "")}))
             continue
@@ -317,7 +319,7 @@ def finish(state, summary, run, path, scope, kind, command, status, exit_code, r
         msg = f"Quality gate {status.upper()} for {show(path)}: {command}" + (f" ({reason})" if reason else "") + ".\n"
         if tail.strip():
             msg += tail.strip()[-1500:] + "\n"
-        msg += "stop-gate.sh blocks completion until this file's check passes."
+        msg += "stop-gate.sh blocks completion until the check for this file passes."
     elif status == "skipped" and not notified:
         msg = (f"{show(path)} is NOT verified by the quality gate: {reason}. Nothing checked this "
                "file; verify it another way (tests, a build, running it) before calling the task done.")
@@ -373,7 +375,7 @@ except Unreadable as e:
 except Exception as e:
     sys.stderr.write(f"{type(e).__name__}: {e}\n")
     sys.exit(3)
-PY
+' "$@"
 }
 
 # _gate_state_try <cmd> [args...] — run the helper; its stdout passes through. On

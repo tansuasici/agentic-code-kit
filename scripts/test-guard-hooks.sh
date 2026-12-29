@@ -2,6 +2,8 @@
 #
 # test-guard-hooks.sh — the blocking hooks still block when no file can be written
 # and when the command is very long. A hook that crashes or times out doesn't block.
+# Also: stop-gate lets a session with nothing to verify end in that state, and the
+# secret and Unicode scans work without file(1).
 #
 # Usage: ./scripts/test-guard-hooks.sh   (needs python3)
 #
@@ -10,8 +12,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 # Here-strings and here-documents need a temp file; bash then skips the command.
-if grep -nE '<<' .claude/hooks/{block-dangerous-commands,branch-protect,commit-gate,conventional-commit,mcp-gate,protect-changes,protect-files,stop-gate,test-first-gate}.sh; then
-  echo "A blocking hook uses << — use matches() or < <(printf …) instead (lib/json-parse.sh)." >&2
+if grep -nE '<<' .claude/hooks/{block-dangerous-commands,branch-protect,commit-gate,conventional-commit,mcp-gate,protect-changes,protect-files,secret-scan,stop-gate,test-first-gate,unicode-scan}.sh \
+  .claude/hooks/lib/{gate-state,project-commands,python3,state-counter,stop-retry}.sh; then
+  echo "One of these hooks uses << — use matches() or < <(printf …) instead (lib/json-parse.sh)." >&2
   exit 1
 fi
 
@@ -69,6 +72,85 @@ for path in sorted(glob.glob("bench/scenarios/*.json")):
         if code != 2:
             report(False, f"{s['name']}: exit {code}")
 report(count > 40, f"{count} scenarios checked")
+
+print("== stop-gate when no file can be written ==")
+def stop_case(name, want, source=None, state_dir=True, read_only=False):
+    work = os.path.realpath(tempfile.mkdtemp())
+    env = {"TMPDIR": work + "/tmp"}
+    os.mkdir(work + "/tmp")
+    subprocess.run(["git", "init", "-q", work], check=True)
+    if state_dir:
+        os.mkdir(work + "/.hook-state")
+    if source is not None:
+        target = work + "/a.sh"
+        with open(target, "w") as fh:
+            fh.write(source)
+        run(".claude/hooks/quality-gate.sh",
+            {"tool_name": "Edit", "session_id": "s", "tool_input": {"file_path": target}}, work, env)
+    if read_only:
+        os.chmod(work + "/.hook-state", 0o555)
+    code = run(".claude/hooks/stop-gate.sh", {"session_id": "s", "cwd": work}, work, env, not read_only)
+    if read_only:
+        os.chmod(work + "/.hook-state", 0o755)
+    shutil.rmtree(work, ignore_errors=True)
+    report(code == want, name + ("" if code == want else f" — exit {code}, want {want}"))
+
+stop_case("a failed edit blocks", 2, "if\n")
+stop_case("a passed edit doesn't", 0, "echo hi\n")
+stop_case("no edit doesn't", 0)
+stop_case("no .hook-state doesn't", 0, state_dir=False)
+stop_case("read-only .hook-state: a failed edit blocks", 2, "if\n", read_only=True)
+stop_case("read-only .hook-state: a passed edit doesn't", 0, "echo hi\n", read_only=True)
+stop_case("read-only .hook-state: no edit doesn't", 0, read_only=True)
+
+work = os.path.realpath(tempfile.mkdtemp())
+subprocess.run(["git", "init", "-q", work], check=True)
+with open(work + "/a.sh", "w") as fh:
+    fh.write("if\n")
+edit = {"tool_name": "Edit", "session_id": "s", "tool_input": {"file_path": work + "/a.sh"}}
+report(run(".claude/hooks/quality-gate.sh", edit, work, None, True) == 2, "an edit made meanwhile is reported to Claude")
+report(run(".claude/hooks/stop-gate.sh", {"session_id": "s", "cwd": work}, work, None, True) == 2, "and blocks")
+shutil.rmtree(work, ignore_errors=True)
+
+print("== the scans, with and without file(1) ==")
+def path_without(*names):
+    bin_dir = tempfile.mkdtemp()
+    for d in reversed(os.environ["PATH"].split(os.pathsep)):
+        for name in os.listdir(d) if os.path.isdir(d) else []:
+            link = os.path.join(bin_dir, name)
+            if name not in names:
+                if os.path.lexists(link):
+                    os.unlink(link)
+                os.symlink(os.path.join(d, name), link)
+    return bin_dir
+
+def scan_case(name, hook, file_name, content, warns, path=None, no_writes=False):
+    work = tempfile.mkdtemp()
+    target = os.path.join(work, file_name)
+    with open(target, "wb") as fh:
+        fh.write(content)
+    hook = os.path.join(KIT, ".claude/hooks", hook + ".sh")
+    cmd = ["bash", "-c", NO_WRITES, "_", hook] if no_writes else ["bash", hook]
+    out = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=LIMIT,
+                         input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": target}}),
+                         env={**os.environ, "CLAUDE_PROJECT_DIR": work, "PATH": path or os.environ["PATH"]}).stdout
+    shutil.rmtree(work, ignore_errors=True)
+    report(("additionalContext" in out) == warns, name)
+
+SECRET = b"postgres://app:example-pass@db.example.com/app"
+HIDDEN = "a = 1 # \u200b\n".encode()
+no_file, no_perl = path_without("file"), path_without("file", "perl")
+for label, path in (("with file(1)", None), ("without file(1)", no_file)):
+    scan_case(f"secret-scan: source file, {label}", "secret-scan", "a.py", b"DB = '" + SECRET + b"'\n", True, path)
+    scan_case(f"secret-scan: JSON, {label}", "secret-scan", "a.json", b'{"db": "' + SECRET + b'"}\n', True, path)
+    scan_case(f"secret-scan: binary skipped, {label}", "secret-scan", "a.bin", b"\0\1" + SECRET, False, path)
+    scan_case(f"unicode-scan: hidden character, {label}", "unicode-scan", "a.py", HIDDEN, True, path)
+scan_case("unicode-scan: without perl", "unicode-scan", "a.py", HIDDEN, True, no_perl)
+scan_case("unicode-scan: without perl, no file writable", "unicode-scan", "a.py", HIDDEN, True, no_perl, True)
+scan_case("unicode-scan: kit-allow-unicode", "unicode-scan", "a.py", b"# kit-allow-unicode\n" + HIDDEN, False)
+scan_case("secret-scan: no file writable", "secret-scan", "a.json", SECRET, True, None, True)
+for d in (no_file, no_perl):
+    shutil.rmtree(d, ignore_errors=True)
 
 print("== long commands ==")
 X, WORDS, LINES = "x" * 1300000, "echo hello world " * 80000, "echo hello\n" * 120000

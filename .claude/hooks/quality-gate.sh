@@ -532,13 +532,12 @@ EOF
 fi
 
 if [ "$EXIT_RC" = 2 ]; then
-  cat >&2 <<EOF
-Quality gate ERROR: the result for $FILE_PATH could not be recorded: $UNRECORDED.
+  # Not a here-document: on the full disk this reports, bash 3.2 would drop it.
+  echo "Quality gate ERROR: the result for $FILE_PATH could not be recorded: $UNRECORDED.
 stop-gate.sh blocks completion until a check of this file is recorded. Fix the cause
 (free disk space, make $STATE_DIR writable, or reset an unreadable state by
 deleting quality-gate-state.json and last_quality_gate.json there), then save the
-file again.
-EOF
+file again." >&2
   exit 2
 fi
 

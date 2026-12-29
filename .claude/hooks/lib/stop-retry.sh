@@ -74,9 +74,9 @@ _stop_retry_record() {
   local state="$1" hook="$2" sid="$3" sig="$4" count="$5" dir tmp tab=$'\t'
   dir=$(dirname "$state")
   mkdir -p "$dir" 2>/dev/null || return 1
-  [ -f "$dir/.gitignore" ] || printf '*\n!.gitignore\n' >"$dir/.gitignore" 2>/dev/null || true
+  [ -f "$dir/.gitignore" ] || (printf '*\n!.gitignore\n') 2>/dev/null >"$dir/.gitignore" || true
   tmp="$state.$$.tmp"
-  {
+  (  # a subshell, so a failed write can't leak into later output (see python3.sh)
     if [ -f "$state" ]; then
       local h s g c e
       while IFS="$tab" read -r h s g c e; do
@@ -86,7 +86,7 @@ _stop_retry_record() {
       done <"$state"
     fi
     printf '%s\t%s\t%s\t%s\t%s\n' "$hook" "$sid" "$sig" "$count" "$(date +%s)"
-  } >"$tmp" 2>/dev/null && mv -f "$tmp" "$state" 2>/dev/null && return 0
+  ) 2>/dev/null >"$tmp" && mv -f "$tmp" "$state" 2>/dev/null && return 0
   rm -f "$tmp" 2>/dev/null
   return 1
 }

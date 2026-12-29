@@ -32,9 +32,9 @@ FILE_PATH=$(parse_json_field "file_path")
 [ -z "$FILE_PATH" ] && exit 0
 [ ! -f "$FILE_PATH" ] && exit 0
 
-# Skip binary files
-FILE_TYPE=$(file "$FILE_PATH" 2>/dev/null || true)
-if ! grep -qi "text" <<< "$FILE_TYPE"; then
+# Skip binary and empty files. Not file(1): minimal Linux images don't have it, and
+# it calls JSON "data", so neither would be scanned.
+if ! LC_ALL=C grep -Iq . "$FILE_PATH" 2>/dev/null; then
   exit 0
 fi
 
@@ -48,7 +48,7 @@ case "$BASENAME" in
 esac
 
 # Check for allowlist comment in file
-if grep -q "kit-allow-unicode" <<< "$(head -5 "$FILE_PATH" 2>/dev/null)"; then
+if matches "$(head -5 "$FILE_PATH" 2>/dev/null)" "kit-allow-unicode"; then
   exit 0
 fi
 
@@ -137,7 +137,7 @@ for f in findings:
   if [ -n "$PYTHON_RESULT" ]; then
     while IFS= read -r line; do
       FINDINGS="${FINDINGS}\n  - ${line}"
-    done <<< "$PYTHON_RESULT"
+    done < <(printf '%s\n' "$PYTHON_RESULT")
   fi
 else
   # No perl or python3 — skip check silently

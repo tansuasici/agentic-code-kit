@@ -6,9 +6,9 @@
 
 ## Project Overview
 
-Agentic Code Kit is a drop-in starter template that enforces disciplined software engineering practices on Claude Code. It transforms agent behavior from "eager intern" to "staff engineer" through structured workflows: Plan → Confirm → Implement → Verify.
+Agentic Code Kit is a drop-in starter template that holds an AI coding agent to disciplined software engineering practices through a structured workflow: Plan → Confirm → Implement → Verify.
 
-Developers using Claude Code and similar agents often get inconsistent results — the agent skips planning, makes silent assumptions, drifts in scope, or stops before tasks are truly complete. This kit provides the guardrails (rules, hooks, skills, templates) to make agent behavior predictable and high-quality across any project.
+Developers using AI coding agents often get inconsistent results — the agent skips planning, makes silent assumptions, drifts in scope, or stops before tasks are truly complete. This kit provides the guardrails (rules, hooks, skills, templates) to make agent behavior predictable and high-quality across any project.
 
 ## Tech Stack
 
@@ -57,7 +57,7 @@ Stop and request approval before:
 
 ## Architecture
 
-Agentic Code Kit is not a runtime application — it's a **configuration system** that layers on top of Claude Code CLI. It works through four mechanisms:
+Agentic Code Kit is not a runtime application — it's a **configuration system** made of plain files. The full install runs in Claude Code; the skills alone also work in other agents. It works through four mechanisms:
 
 1. **Advisory rules** (`CLAUDE.md` → `agent_docs/`) — instructions the agent reads and follows. Can be conditionally loaded based on task type. Enforced by agent compliance, not technically.
 

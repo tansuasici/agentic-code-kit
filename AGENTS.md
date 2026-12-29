@@ -6,7 +6,7 @@
 
 ## Project Overview
 
-ClaudeCodeKit is a drop-in starter template that enforces disciplined software engineering practices on Claude Code. It transforms agent behavior from "eager intern" to "staff engineer" through structured workflows: Plan → Confirm → Implement → Verify.
+Agentic Code Kit is a drop-in starter template that enforces disciplined software engineering practices on Claude Code. It transforms agent behavior from "eager intern" to "staff engineer" through structured workflows: Plan → Confirm → Implement → Verify.
 
 Developers using Claude Code and similar agents often get inconsistent results — the agent skips planning, makes silent assumptions, drifts in scope, or stops before tasks are truly complete. This kit provides the guardrails (rules, hooks, skills, templates) to make agent behavior predictable and high-quality across any project.
 
@@ -21,9 +21,9 @@ Developers using Claude Code and similar agents often get inconsistent results �
 
 | Action | Command |
 |--------|---------|
-| Install | `curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh \| bash` |
+| Install | `curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh \| bash` |
 | Install with template | `curl -fsSL ... \| bash -s -- --template nextjs` |
-| Uninstall | `curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/uninstall.sh \| bash` |
+| Uninstall | `curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/uninstall.sh \| bash` |
 | Validate CODEBASE_MAP | `./scripts/validate.sh CODEBASE_MAP.md` |
 | Lint markdown | `markdownlint .` |
 
@@ -57,7 +57,7 @@ Stop and request approval before:
 
 ## Architecture
 
-ClaudeCodeKit is not a runtime application — it's a **configuration system** that layers on top of Claude Code CLI. It works through four mechanisms:
+Agentic Code Kit is not a runtime application — it's a **configuration system** that layers on top of Claude Code CLI. It works through four mechanisms:
 
 1. **Advisory rules** (`CLAUDE.md` → `agent_docs/`) — instructions the agent reads and follows. Can be conditionally loaded based on task type. Enforced by agent compliance, not technically.
 
@@ -195,7 +195,7 @@ Key design principle: CLAUDE.md acts as a **logical directory** — it contains 
 │       └── shape-spec/            # Feature spec folder creation
 │
 ├── bin/                           # npm distribution entry point
-│   ├── claude-code-kit.js         # Node.js entry point for npx
+│   ├── agentic-code-kit.js        # Node.js entry point for npx
 │   └── cli.sh                     # Shell CLI implementation
 ├── package.json                   # npm package definition
 │

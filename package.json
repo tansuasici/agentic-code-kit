@@ -1,7 +1,7 @@
 {
   "name": "@tansuasici/agentic-code-kit",
   "version": "1.33.1",
-  "description": "Drop-in starter kit that turns Claude Code from eager intern to staff engineer",
+  "description": "Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.",
   "license": "MIT",
   "repository": {
     "type": "git",

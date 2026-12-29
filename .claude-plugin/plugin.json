@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "code-kit",
-  "description": "Discipline kit that turns Claude Code from eager intern to staff engineer. Hooks, skills, and CLAUDE.md rules for Plan → Confirm → Implement → Verify.",
+  "description": "Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.",
   "version": "1.33.1",
   "author": {
     "name": "tansuasici",

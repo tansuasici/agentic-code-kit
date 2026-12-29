@@ -4,11 +4,11 @@
 
 <h1 align="center">Agentic Code Kit</h1>
 
-<p align="center">Drop-in starter templates that make Claude Code behave like a disciplined staff engineer instead of an eager intern.</p>
+<p align="center">Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.</p>
 
 ## The Problem
 
-Out of the box, Claude Code is powerful but undisciplined. It will:
+Out of the box, an AI coding agent is powerful but undisciplined. It will:
 - Start coding before understanding the codebase
 - Make sweeping changes across files you didn't ask it to touch
 - Skip verification steps and ship broken code
@@ -26,6 +26,8 @@ This kit provides a `CLAUDE.md` instruction set and supporting templates that en
 ```bash
 npx @tansuasici/agentic-code-kit init
 ```
+
+The default install is for Claude Code. For other agents, add `--skills-only`.
 
 Or with curl:
 
@@ -106,7 +108,7 @@ curl -fsSL .../install.sh | bash -s -- --diff
 curl -fsSL .../install.sh | bash -s -- --version v1.0.0
 ```
 
-### Next to another Claude kit
+### Next to another kit
 
 The Marketing, Design and Research kits use the same `CLAUDE.md` and the same hook names, so two kits can't share a folder. `install.sh` and `uninstall.sh` stop and change nothing when they find one of those kits in the target folder.
 
@@ -193,7 +195,7 @@ Copy from `scaffold/`, not the repo root: the kit dogfoods itself, so its own `C
 ```text
 You: "Add a search feature to the users page"
 
-Claude: *immediately starts coding*
+Agent: *immediately starts coding*
   - Installs 3 new packages without asking
   - Refactors the entire users module "while it's here"
   - Breaks the build because it didn't typecheck
@@ -209,7 +211,7 @@ Claude: *immediately starts coding*
 ```text
 You: "Add a search feature to the users page"
 
-Claude: "Let me restate: add search functionality to the users page.
+Agent: "Let me restate: add search functionality to the users page.
 I've read CODEBASE_MAP.md — the users page is at app/(dashboard)/users/page.tsx,
 data comes from src/services/user.service.ts.
 
@@ -229,7 +231,7 @@ This touches 3+ files, so here's my plan:"
 
 You: "Yes"
 
-Claude: *implements, then runs:*
+Agent: *implements, then runs:*
   1. tsc --noEmit ✓
   2. eslint ✓
   3. npm test ✓
@@ -279,7 +281,7 @@ Hooks are shell scripts that run automatically — unlike CLAUDE.md rules (advis
 | `session-end` | SessionEnd | Writes a session audit line + scorecard inputs |
 | `journal-fold` | SessionEnd | Folds `/note` journal findings into the session handoff |
 | `next-red-test` | SessionEnd | Names the still-red test, and the command that re-runs it, in the session handoff — silent when the bar is green |
-| `task-complete-notify` | Stop | Desktop notification + sound when Claude finishes |
+| `task-complete-notify` | Stop | Desktop notification + sound when the agent finishes |
 
 **Opt-in — not enabled by default:**
 
@@ -449,15 +451,15 @@ sonnet-4.5 | feat/search | ████████░░ 78% | $1.24
 
 **npx Distribution** — Install and manage the kit with `npx @tansuasici/agentic-code-kit init`. Supports init, upgrade, doctor, convert, and generate commands.
 
-**Session Handoff** — Long sessions lose context. Before ending, Claude generates `tasks/handoff-[date].md`. The next session reads it and resumes where you left off.
+**Session Handoff** — Long sessions lose context. Before ending, the agent writes `tasks/handoff-[date].md`. The next session reads it and resumes where you left off.
 
-**Skill Extraction** — Claude discovers non-obvious things during sessions (framework quirks, workarounds, config gotchas). The skill system captures these as `.claude/skills/<name>/SKILL.md` files that load automatically via semantic matching. Run `/skill-extractor` to review.
+**Skill Extraction** — The agent discovers non-obvious things during sessions (framework quirks, workarounds, config gotchas). The skill system captures these as `.claude/skills/<name>/SKILL.md` files that load automatically via semantic matching. Run `/skill-extractor` to review.
 
-**Architecture Decision Records** — When Claude presents options and you pick one, the reasoning gets recorded in `tasks/decisions.md` as ADRs with context, options, and consequences.
+**Architecture Decision Records** — When the agent presents options and you pick one, the reasoning gets recorded in `tasks/decisions.md` as ADRs with context, options, and consequences.
 
 **DESIGN.md** — Optional design system template for UI projects. Captures colors, typography, spacing, component styles in a format agents read natively. The `/design-review` skill checks implementation against it.
 
-**Knowledge Wiki** — Optional knowledge wiki module (install with `--wiki`). Based on Andrej Karpathy's LLM Wiki pattern: Claude incrementally builds and maintains a persistent, interlinked wiki from raw sources. Three operations: `/wiki-ingest` processes new sources into the wiki, `/wiki-lint` health-checks for contradictions and orphans, `/wiki-briefing` gives you a daily summary. The wiki compounds — every source you add makes it smarter.
+**Knowledge Wiki** — Optional knowledge wiki module (install with `--wiki`). Based on Andrej Karpathy's LLM Wiki pattern: the agent incrementally builds and maintains a persistent, interlinked wiki from raw sources. Three operations: `/wiki-ingest` processes new sources into the wiki, `/wiki-lint` health-checks for contradictions and orphans, `/wiki-briefing` gives you a daily summary. The wiki compounds — every source you add makes it smarter.
 
 **HTML Artifacts** — Optional module (install with `--html`). Based on the Claude Code team's pattern of preferring HTML output over markdown for specs, plans, PR writeups, reports, and design prototypes — richer information (SVG, tables, code, interactions), easier to share (upload + link), and easier to read for anyone outside your terminal. The kit ships `ARTIFACTS.md` (conventions) and a `design-system.html` reference so every generated artifact stays on-brand. Deliberately ships *without* a `/html` skill — the original recommendation is to just prompt for HTML, not to over-structure it.
 
@@ -509,7 +511,7 @@ agentic-code-kit/
   # --- Optional: Knowledge Wiki (--wiki) ---
   WIKI.md                          # Wiki schema & conventions
   raw-sources/                     # Immutable source documents (yours)
-  wiki/                            # Claude-maintained knowledge base
+  wiki/                            # Agent-maintained knowledge base
     index.md, log.md               # Navigation & activity log
     summaries/, entities/, concepts/ # Wiki page directories
   # --- Optional: HTML Artifacts (--html) ---
@@ -590,10 +592,10 @@ The `.kit-manifest` file tracks which files are kit-managed, so upgrades know wh
 
 This kit is a starting point. You should:
 
-1. **Fill in `CODEBASE_MAP.md`** — the more detail, the better Claude performs
+1. **Fill in `CODEBASE_MAP.md`** — the more detail, the better the agent performs
 2. **Customize `CLAUDE.project.md`** — add project-specific rules, constraints, and patterns
 3. **Add project docs** — put stack-specific guides in `agent_docs/project/`
-4. **Track lessons** — `tasks/lessons/` compounds over time (one file per lesson, with YAML frontmatter and a Top Rules index), making Claude smarter per-project
+4. **Track lessons** — `tasks/lessons/` compounds over time (one file per lesson, with YAML frontmatter and a Top Rules index), making the agent smarter per-project
 
 ## Contributing
 
@@ -603,10 +605,10 @@ Before opening a PR, run the same checks CI does. Each npm script is a thin alia
 
 | Command | What it runs |
 |---------|--------------|
-| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-guard-hooks.sh` (blocking hooks on a full disk and with very long commands) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another Claude kit) + `test-skills-only.sh` (`--skills-only`) + `test-cli.sh` (npx entry point) |
+| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-guard-hooks.sh` (blocking hooks on a full disk and with very long commands) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another of these kits) + `test-skills-only.sh` (`--skills-only`) + `test-cli.sh` (npx entry point) |
 | `npm run bench` | KitBench only |
 | `npm run test:install` | Install/upgrade/uninstall smoke test only |
-| `npm run test:other-kit` | Refusal next to another Claude kit only |
+| `npm run test:other-kit` | Refusal next to another of these kits only |
 | `npm run check` | All drift/consistency gates: manifest, strict settings, AGENTS.md, skills |
 | `npm run lint:skills` | Skill structure validation |
 | `npm run check:manifest` | `.kit-manifest` is in sync with the tree |
@@ -620,7 +622,7 @@ The kit's own maintenance scripts stay in this repo — `install.sh` doesn't cop
 | `./scripts/run-bench.sh` | Runs KitBench — every hook scenario in `bench/scenarios/` (CI runs this on each PR) |
 | `./scripts/test-guard-hooks.sh` | Checks that the blocking hooks still block when no file can be written and when a command is very long (CI runs this on ubuntu + macOS) |
 | `./scripts/test-install.sh` | Smoke-tests install → upgrade → uninstall on a throwaway project (CI runs this on ubuntu + macOS) |
-| `./scripts/test-other-kit.sh` | Checks that `install.sh` and `uninstall.sh` refuse a folder with another Claude kit (CI runs this on ubuntu + macOS) |
+| `./scripts/test-other-kit.sh` | Checks that `install.sh` and `uninstall.sh` refuse a folder with another of these kits (CI runs this on ubuntu + macOS) |
 | `./scripts/test-skills-only.sh` | Checks `--skills-only`: what it writes, broken paths, upgrade, uninstall, name clashes (CI runs this on ubuntu + macOS) |
 | `./scripts/test-cli.sh` | Smoke-tests `bin/cli.sh` subcommands — the npx entry point (CI runs this on ubuntu + macOS) |
 | `./scripts/sync-manifest.sh` | Regenerates `.kit-manifest`; `--check` fails CI when it's stale |

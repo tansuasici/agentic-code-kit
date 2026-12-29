@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "claude-code-kit",
+  "name": "agentic-code-kit",
   "owner": {
     "name": "tansuasici",
     "url": "https://github.com/tansuasici"
@@ -30,7 +30,7 @@
         "scope-discipline"
       ],
       "category": "workflow",
-      "homepage": "https://claudecodekit.tansuasici.com",
+      "homepage": "https://agenticcodekit.tansuasici.com",
       "license": "MIT"
     }
   ]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Claude Code Kit — Doctor
-# Checks the health of your Claude Code Kit installation.
+# Agentic Code Kit — Doctor
+# Checks the health of your Agentic Code Kit installation.
 #
 # Usage: ./scripts/doctor.sh
 #
@@ -212,7 +212,7 @@ PY
 }
 
 echo ""
-echo "  Claude Code Kit — Doctor"
+echo "  Agentic Code Kit — Doctor"
 echo "  ========================"
 echo ""
 

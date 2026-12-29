@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Claude Code Kit — Uninstaller
+# Agentic Code Kit — Uninstaller
 #
 # Usage:
 #   ./uninstall.sh              # Interactive — shows what will be removed, asks for confirmation
@@ -98,7 +98,7 @@ for pair in MARKETING_MAP.md:.claude/hooks/claim-scan.sh DESIGN_MAP.md:.claude/h
 done
 
 echo ""
-echo "  Claude Code Kit — Uninstaller"
+echo "  Agentic Code Kit — Uninstaller"
 echo "  =============================="
 echo ""
 
@@ -184,7 +184,7 @@ prune_dirs() {
 BASELINE="$DEST/.kit-baseline"
 if [ ! -f "$BASELINE" ]; then
   if [ ! -f "$DEST/.kit-manifest" ]; then
-    info "No Claude Code Kit files found in $(pwd)"
+    info "No Agentic Code Kit files found in $(pwd)"
     echo "  Nothing to remove."
     echo ""
     exit 0
@@ -314,9 +314,9 @@ ok "Removed ${#REMOVE[@]} files"
 
 echo ""
 if [ $((${#EDITED[@]} + ${#OTHERS[@]})) -gt 0 ]; then
-  echo "  Claude Code Kit has been removed. The files listed under \"Stays\" are still here; delete the ones you don't need."
+  echo "  Agentic Code Kit has been removed. The files listed under \"Stays\" are still here; delete the ones you don't need."
 else
-  echo "  Claude Code Kit has been removed."
+  echo "  Agentic Code Kit has been removed."
 fi
 if [ "$SETTINGS_KEPT" = true ]; then
   echo ""

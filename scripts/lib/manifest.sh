@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# manifest.sh — shared manifest primitives for Claude Code Kit.
+# manifest.sh — shared manifest primitives for Agentic Code Kit.
 #
 # `.kit-manifest` is the record of which files the kit ships into a user's
 # project. This library is the single home for the read/write/enumerate logic

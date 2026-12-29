@@ -269,7 +269,7 @@ for cmd in "gen-agents-md.sh" "convert.sh agents-md" "convert.sh codex"; do
   check "$cmd changed nothing" [ "$(snapshot "$X")" = "$before" ]
 done
 OUT=$(cd "$X" && bash scripts/convert.sh all 2>&1); CODE=$?
-check "convert.sh all exports the rest and leaves AGENTS.md alone" eval '[ "$CODE" -eq 0 ] && grep -q "Protected" "$X/.cursor/rules/claude-code-kit.mdc" && [ "$(cat "$X/AGENTS.md")" = "# Our rules" ] && has "$OUT" "AGENTS.md: left alone"'
+check "convert.sh all exports the rest and leaves AGENTS.md alone" eval '[ "$CODE" -eq 0 ] && grep -q "Protected" "$X/.cursor/rules/agentic-code-kit.mdc" && [ "$(cat "$X/AGENTS.md")" = "# Our rules" ] && has "$OUT" "AGENTS.md: left alone"'
 mkdir -p "$X/.agents/skills/interrupted"; touch "$X/.agents/skills/interrupted/.cck-generated"
 (cd "$X" && bash scripts/convert.sh skills) >/dev/null 2>&1
 check "a half-finished export is swept" [ ! -e "$X/.agents/skills/interrupted" ]

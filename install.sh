@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Claude Code Kit — Quick Setup
+# Agentic Code Kit — Quick Setup
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash
 #
 #   Or clone and run locally:
 #   ./install.sh [--template nextjs|node-api|python-fastapi|go|rust|django|dotnet] [--profile minimal|standard|strict]
@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-REPO="https://github.com/tansuasici/claude-code-kit.git"
+REPO="https://github.com/tansuasici/agentic-code-kit.git"
 TEMPLATE=""
 PROFILE="standard"
 UPGRADE=false
@@ -423,7 +423,7 @@ preview_list() {
 run_diff() {
   local p f rows log added updated removed conflicts kept kind new n_add n_upd n_rem n_conf n_kept installed latest
   echo ""
-  echo "  Claude Code Kit — Upgrade preview (read-only)"
+  echo "  Agentic Code Kit — Upgrade preview (read-only)"
   echo "  ============================================="
   echo ""
   if [ -z "$CLONE_DIR" ]; then
@@ -433,10 +433,10 @@ run_diff() {
         v*) ;;
         *) TARGET_VERSION="v$TARGET_VERSION" ;;
       esac
-      info "Downloading Claude Code Kit ($TARGET_VERSION)..."
+      info "Downloading Agentic Code Kit ($TARGET_VERSION)..."
       git clone --quiet --depth 1 --branch "$TARGET_VERSION" "$REPO" "$CLONE_DIR" 2>/dev/null || error "Version $TARGET_VERSION not found"
     else
-      info "Downloading latest Claude Code Kit..."
+      info "Downloading latest Agentic Code Kit..."
       git clone --quiet --depth 1 "$REPO" "$CLONE_DIR" 2>/dev/null || error "Failed to clone repository"
     fi
   else
@@ -1289,7 +1289,7 @@ if [ "$DIFF_MODE" = true ]; then
 fi
 
 echo ""
-echo "  Claude Code Kit Installer"
+echo "  Agentic Code Kit Installer"
 echo "  ========================="
 if [ "$SKILLS_ONLY" = true ]; then
   echo "  Skills only (.agents/)"
@@ -1343,10 +1343,10 @@ else
       v*) ;;
       *) TARGET_VERSION="v$TARGET_VERSION" ;;
     esac
-    info "Downloading Claude Code Kit ($TARGET_VERSION)..."
-    git clone --quiet --depth 1 --branch "$TARGET_VERSION" "$REPO" "$CLONE_DIR" 2>/dev/null || error "Version $TARGET_VERSION not found. Check available versions at https://github.com/tansuasici/claude-code-kit/releases"
+    info "Downloading Agentic Code Kit ($TARGET_VERSION)..."
+    git clone --quiet --depth 1 --branch "$TARGET_VERSION" "$REPO" "$CLONE_DIR" 2>/dev/null || error "Version $TARGET_VERSION not found. Check available versions at https://github.com/tansuasici/agentic-code-kit/releases"
   else
-    info "Downloading Claude Code Kit (latest)..."
+    info "Downloading Agentic Code Kit (latest)..."
     git clone --quiet --depth 1 "$REPO" "$CLONE_DIR" 2>/dev/null || error "Failed to clone repository"
   fi
 fi
@@ -1420,7 +1420,7 @@ if [ -n "$TEMPLATE" ]; then
 else
   SRC_CLAUDE="$CLONE_DIR/CLAUDE.md"
   # scaffold/CODEBASE_MAP.md — a blank, stack-agnostic map to fill in. This
-  # repo's own CODEBASE_MAP.md describes ClaudeCodeKit, so shipping it as the
+  # repo's own CODEBASE_MAP.md describes Agentic Code Kit, so shipping it as the
   # fallback told the agent it was working on the kit.
   SRC_MAP="$CLONE_DIR/scaffold/CODEBASE_MAP.md"
   info "Using generic template"
@@ -1939,11 +1939,12 @@ baseline_write
 # --- Add kit files to .gitignore if requested ---
 if [ "$GITIGNORE" = true ]; then
   GITIGNORE_FILE="$DEST/.gitignore"
-  MARKER="# Claude Code Kit (local-only)"
+  MARKER="# Agentic Code Kit (local-only)"
+  OLD_MARKER="# Claude Code Kit (local-only)"  # the kit's name up to v1.33
 
   # Check if we already added kit entries
-  if [ -f "$GITIGNORE_FILE" ] && grep -qF "$MARKER" "$GITIGNORE_FILE"; then
-    warn ".gitignore already has Claude Code Kit entries — skipping"
+  if [ -f "$GITIGNORE_FILE" ] && grep -qF -e "$MARKER" -e "$OLD_MARKER" "$GITIGNORE_FILE"; then
+    warn ".gitignore already has Agentic Code Kit entries — skipping"
   else
     {
       echo ""

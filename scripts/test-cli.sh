@@ -3,7 +3,7 @@
 # test-cli.sh — smoke test for bin/cli.sh, the npx entry point.
 #
 # test-install.sh exercises install.sh directly; this drives the CLI wrapper the
-# way `npx @tansuasici/claude-code-kit <cmd>` does, so every subcommand
+# way `npx @tansuasici/agentic-code-kit <cmd>` does, so every subcommand
 # (init, doctor, skills, convert, generate agents-md, --version) runs at least
 # once and a broken subcommand fails the suite. CI runs it on ubuntu + macOS.
 #

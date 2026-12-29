@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Claude Code Kit" width="160">
+  <img src="assets/logo.png" alt="Agentic Code Kit" width="160">
 </p>
 
-<h1 align="center">Claude Code Kit</h1>
+<h1 align="center">Agentic Code Kit</h1>
 
 <p align="center">Drop-in starter templates that make Claude Code behave like a disciplined staff engineer instead of an eager intern.</p>
 
@@ -24,23 +24,25 @@ This kit provides a `CLAUDE.md` instruction set and supporting templates that en
 ## Quick Start
 
 ```bash
-npx @tansuasici/claude-code-kit init
+npx @tansuasici/agentic-code-kit init
 ```
 
 Or with curl:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash
 ```
+
+In a project that has the kit from when it was called Claude Code Kit, `npx @tansuasici/agentic-code-kit init --upgrade` moves it over; your files stay.
 
 Or as a [Claude Code plugin](https://code.claude.com/docs/en/plugins):
 
 ```text
-/plugin marketplace add tansuasici/claude-plugins
+/plugin marketplace add tansuasici/agentic-plugins
 /plugin install code-kit@tansuasici
 ```
 
-> Installed it the old way, from the `tansuasici/claude-code-kit` marketplace? That install keeps working and keeps updating — nothing breaks. To move to the shared marketplace, uninstall the old `claude-code-kit` plugin and run the two lines above; the kit's commands are then under `/code-kit:*`.
+> Installed it the old way, from the `tansuasici/claude-code-kit` marketplace (the kit was called Claude Code Kit then)? That install keeps working and keeps updating — nothing breaks. To move to the shared marketplace, uninstall the old `claude-code-kit` plugin and run the two lines above; the kit's commands are then under `/code-kit:*`.
 
 | Path | What you get | When to use |
 |---|---|---|
@@ -68,7 +70,7 @@ Then fill in `CODEBASE_MAP.md` with your project's details, fill in the brackets
 ### Uninstall
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/uninstall.sh | bash
 ```
 
 It removes a file only while it is still exactly what the kit wrote. Files you wrote or edited stay, and it lists them. An install from before `.kit-baseline` existed needs one `install.sh --upgrade` first, which writes that record.
@@ -84,11 +86,11 @@ Examples:
 
 ```bash
 # Install with npx
-npx @tansuasici/claude-code-kit init --template nextjs
-npx @tansuasici/claude-code-kit init --profile strict
-npx @tansuasici/claude-code-kit init --wiki
-npx @tansuasici/claude-code-kit init --html
-npx @tansuasici/claude-code-kit init --upgrade
+npx @tansuasici/agentic-code-kit init --template nextjs
+npx @tansuasici/agentic-code-kit init --profile strict
+npx @tansuasici/agentic-code-kit init --wiki
+npx @tansuasici/agentic-code-kit init --html
+npx @tansuasici/agentic-code-kit init --upgrade
 
 # Or with curl
 curl -fsSL .../install.sh | bash -s -- --template nextjs
@@ -106,7 +108,7 @@ Install this kit into a subfolder instead, and open Claude Code in that subfolde
 
 ```bash
 mkdir -p code && cd code
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash
 claude
 ```
 
@@ -121,9 +123,9 @@ A copy of one of those kits from before this check doesn't stop: its `install.sh
 Installs the kit's skills without the rest of the kit, for agents that read `.agents/skills/`. The project doesn't need Claude Code or a full install:
 
 ```bash
-npx @tansuasici/claude-code-kit init --skills-only
+npx @tansuasici/agentic-code-kit init --skills-only
 # or
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash -s -- --skills-only
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash -s -- --skills-only
 ```
 
 It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and agent briefs the skills read) and nothing else: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/` and `tasks/` stay as they are.
@@ -141,27 +143,27 @@ It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and a
 ### npx CLI commands
 
 ```bash
-npx @tansuasici/claude-code-kit init              # Install kit
-npx @tansuasici/claude-code-kit init --skills-only  # Only the skills, in .agents/ (Codex, Antigravity, ...)
-npx @tansuasici/claude-code-kit doctor            # Check installation health
-npx @tansuasici/claude-code-kit skills            # List available /skill commands
-npx @tansuasici/claude-code-kit convert all       # Export to Cursor/Windsurf/Aider/AGENTS.md + .agents/skills
-npx @tansuasici/claude-code-kit convert codex     # Codex: AGENTS.md rules + .agents/skills
-npx @tansuasici/claude-code-kit generate agents-md  # Generate AGENTS.md only
-npx @tansuasici/claude-code-kit --version         # Show version
+npx @tansuasici/agentic-code-kit init              # Install kit
+npx @tansuasici/agentic-code-kit init --skills-only  # Only the skills, in .agents/ (Codex, Antigravity, ...)
+npx @tansuasici/agentic-code-kit doctor            # Check installation health
+npx @tansuasici/agentic-code-kit skills            # List available /skill commands
+npx @tansuasici/agentic-code-kit convert all       # Export to Cursor/Windsurf/Aider/AGENTS.md + .agents/skills
+npx @tansuasici/agentic-code-kit convert codex     # Codex: AGENTS.md rules + .agents/skills
+npx @tansuasici/agentic-code-kit generate agents-md  # Generate AGENTS.md only
+npx @tansuasici/agentic-code-kit --version         # Show version
 ```
 
 <details>
 <summary>Manual install</summary>
 
 ```bash
-git clone --depth 1 https://github.com/tansuasici/claude-code-kit.git /tmp/cck
+git clone --depth 1 https://github.com/tansuasici/agentic-code-kit.git /tmp/cck
 cp /tmp/cck/CLAUDE.md /tmp/cck/CLAUDE.project.md /tmp/cck/scaffold/CODEBASE_MAP.md /tmp/cck/scaffold/REVIEW.md .
 cp -r /tmp/cck/agent_docs /tmp/cck/scaffold/tasks /tmp/cck/scripts /tmp/cck/.claude .
 rm -rf /tmp/cck
 ```
 
-Copy from `scaffold/`, not the repo root: the kit dogfoods itself, so its own `CODEBASE_MAP.md` describes ClaudeCodeKit and its own `tasks/` holds this project's board, ADRs and lessons.
+Copy from `scaffold/`, not the repo root: the kit dogfoods itself, so its own `CODEBASE_MAP.md` describes Agentic Code Kit and its own `tasks/` holds this project's board, ADRs and lessons.
 
 </details>
 
@@ -438,7 +440,7 @@ sonnet-4.5 | feat/search | ████████░░ 78% | $1.24
 
 **Tiered Session Boot** — Context loads in 3 tiers to minimize token overhead: Tier 1 (always: project map + overlay), Tier 2 (if continuing: handoff + todo), Tier 3 (on demand: lessons top rules, decisions). Reduces startup token cost ~40-50%.
 
-**npx Distribution** — Install and manage the kit with `npx @tansuasici/claude-code-kit init`. Supports init, upgrade, doctor, convert, and generate commands.
+**npx Distribution** — Install and manage the kit with `npx @tansuasici/agentic-code-kit init`. Supports init, upgrade, doctor, convert, and generate commands.
 
 **Session Handoff** — Long sessions lose context. Before ending, Claude generates `tasks/handoff-[date].md`. The next session reads it and resumes where you left off.
 
@@ -464,7 +466,7 @@ sonnet-4.5 | feat/search | ████████░░ 78% | $1.24
 <summary>Full directory structure</summary>
 
 ```text
-claude-code-kit/
+agentic-code-kit/
   CLAUDE.md                        # Core agent instructions (kit-managed)
   CLAUDE.project.md                # Project-specific overlay (yours, never overwritten)
   CODEBASE_MAP.md                  # Project mapping template
@@ -474,7 +476,7 @@ claude-code-kit/
   install.sh                       # One-line setup script
   uninstall.sh                     # Clean removal script
   bin/
-    claude-code-kit.js             # Node.js entry point for npx
+    agentic-code-kit.js            # Node.js entry point for npx
     cli.sh                         # Shell CLI implementation
   agent_docs/                      # Agent behavior guides
     workflow.md                    #   Planning templates & task lifecycle

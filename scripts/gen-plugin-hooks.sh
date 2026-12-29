@@ -41,7 +41,7 @@ GENERATED=$(python3 - "$BASE" <<'PY'
 import copy, json, sys
 
 DESCRIPTION = (
-    "Claude Code Kit hooks, run from the plugin. The installed kit wires the "
+    "Agentic Code Kit hooks, run from the plugin. The installed kit wires the "
     "same scripts in .claude/settings.json; this file is the plugin-mode copy, "
     "with every command resolved through ${CLAUDE_PLUGIN_ROOT} so it runs the "
     "plugin's scripts and not a path inside the user's project."

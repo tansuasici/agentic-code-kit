@@ -1,13 +1,13 @@
 {
-  "name": "@tansuasici/claude-code-kit",
+  "name": "@tansuasici/agentic-code-kit",
   "version": "1.33.1",
   "description": "Drop-in starter kit that turns Claude Code from eager intern to staff engineer",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tansuasici/claude-code-kit.git"
+    "url": "git+https://github.com/tansuasici/agentic-code-kit.git"
   },
-  "homepage": "https://github.com/tansuasici/claude-code-kit",
+  "homepage": "https://github.com/tansuasici/agentic-code-kit",
   "keywords": [
     "claude-code",
     "claude",
@@ -20,7 +20,7 @@
     "developer-tools"
   ],
   "bin": {
-    "cck": "bin/claude-code-kit.js"
+    "cck": "bin/agentic-code-kit.js"
   },
   "scripts": {
     "test": "npm run bench && npm run test:guard-hooks && npm run test:install && npm run test:other-kit && npm run test:skills-only && npm run test:cli",

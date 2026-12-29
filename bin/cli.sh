@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# claude-code-kit CLI — npm distribution entry point
+# agentic-code-kit CLI — npm distribution entry point
 #
 # Usage:
-#   npx claude-code-kit init                    # Fresh install in current directory
-#   npx claude-code-kit init --upgrade          # Upgrade existing installation
-#   npx claude-code-kit init --profile strict   # Install with strict profile
-#   npx claude-code-kit init --template nextjs  # Install with stack template
-#   npx claude-code-kit init --skills-only      # Only the skills, for Codex, Antigravity, ...
-#   npx claude-code-kit doctor                  # Health check
-#   npx claude-code-kit convert [target]        # Export to other formats (or `import`)
-#   npx claude-code-kit generate agents-md      # Generate AGENTS.md
+#   npx agentic-code-kit init                    # Fresh install in current directory
+#   npx agentic-code-kit init --upgrade          # Upgrade existing installation
+#   npx agentic-code-kit init --profile strict   # Install with strict profile
+#   npx agentic-code-kit init --template nextjs  # Install with stack template
+#   npx agentic-code-kit init --skills-only      # Only the skills, for Codex, Antigravity, ...
+#   npx agentic-code-kit doctor                  # Health check
+#   npx agentic-code-kit convert [target]        # Export to other formats (or `import`)
+#   npx agentic-code-kit generate agents-md      # Generate AGENTS.md
 #
 
 set -euo pipefail
@@ -20,15 +20,15 @@ KIT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() {
   cat <<'USAGE'
-Claude Code Kit — Staff-engineer discipline for AI coding agents
+Agentic Code Kit — Staff-engineer discipline for AI coding agents
 
 Usage:
-  claude-code-kit init [options]        Install kit into current directory
-  claude-code-kit doctor                Check installation health
-  claude-code-kit skills                List available /skill commands
-  claude-code-kit convert [target]      Export (cursor|windsurf|aider|agents-md|skills|codex|all)
-  claude-code-kit convert import        Import other tools' rules → tasks/imported-rules.md
-  claude-code-kit generate agents-md    Generate AGENTS.md from project sources
+  agentic-code-kit init [options]        Install kit into current directory
+  agentic-code-kit doctor                Check installation health
+  agentic-code-kit skills                List available /skill commands
+  agentic-code-kit convert [target]      Export (cursor|windsurf|aider|agents-md|skills|codex|all)
+  agentic-code-kit convert import        Import other tools' rules → tasks/imported-rules.md
+  agentic-code-kit generate agents-md    Generate AGENTS.md from project sources
 
 Init options:
   --upgrade              Upgrade existing installation
@@ -39,11 +39,11 @@ Init options:
   --dest <path>          Target directory (default: current directory)
 
 Examples:
-  npx claude-code-kit init
-  npx claude-code-kit init --profile strict --template nextjs
-  npx claude-code-kit init --upgrade
-  npx claude-code-kit init --skills-only
-  npx claude-code-kit doctor
+  npx agentic-code-kit init
+  npx agentic-code-kit init --profile strict --template nextjs
+  npx agentic-code-kit init --upgrade
+  npx agentic-code-kit init --skills-only
+  npx agentic-code-kit doctor
 USAGE
 }
 
@@ -60,14 +60,14 @@ case "$CMD" in
     if [ -f "./scripts/doctor.sh" ]; then
       bash ./scripts/doctor.sh
     else
-      echo "Error: doctor.sh not found. Run 'claude-code-kit init' first."
+      echo "Error: doctor.sh not found. Run 'agentic-code-kit init' first."
       exit 1
     fi
     ;;
   skills)
     SKILLS_DIR="./.claude/skills"
     if [ ! -d "$SKILLS_DIR" ]; then
-      echo "Error: .claude/skills/ not found. Run 'claude-code-kit init' first."
+      echo "Error: .claude/skills/ not found. Run 'agentic-code-kit init' first."
       exit 1
     fi
     count=0
@@ -90,7 +90,7 @@ case "$CMD" in
     if [ -f "./scripts/convert.sh" ]; then
       bash ./scripts/convert.sh "$@"
     else
-      echo "Error: convert.sh not found. Run 'claude-code-kit init' first."
+      echo "Error: convert.sh not found. Run 'agentic-code-kit init' first."
       exit 1
     fi
     ;;
@@ -103,7 +103,7 @@ case "$CMD" in
           shift
           bash ./scripts/gen-agents-md.sh . "$@"
         else
-          echo "Error: gen-agents-md.sh not found. Run 'claude-code-kit init' first."
+          echo "Error: gen-agents-md.sh not found. Run 'agentic-code-kit init' first."
           exit 1
         fi
         ;;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# json-parse.sh — Shared JSON parsing for Claude Code Kit hooks
+# json-parse.sh — Shared JSON parsing for Agentic Code Kit hooks
 #
 # Usage: source this file after reading INPUT from stdin.
 #

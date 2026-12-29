@@ -2,7 +2,7 @@
 
 ## What
 
-ClaudeCodeKit is a drop-in starter template that enforces disciplined software engineering practices on Claude Code. It transforms agent behavior from "eager intern" to "staff engineer" through structured workflows: Plan → Confirm → Implement → Verify.
+Agentic Code Kit is a drop-in starter template that enforces disciplined software engineering practices on Claude Code. It transforms agent behavior from "eager intern" to "staff engineer" through structured workflows: Plan → Confirm → Implement → Verify.
 
 ## Why
 
@@ -19,9 +19,9 @@ Developers using Claude Code and similar agents often get inconsistent results �
 
 | Action | Command |
 |--------|---------|
-| Install | `curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh \| bash` |
+| Install | `curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh \| bash` |
 | Install with template | `curl -fsSL ... \| bash -s -- --template nextjs` |
-| Uninstall | `curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/uninstall.sh \| bash` |
+| Uninstall | `curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/uninstall.sh \| bash` |
 | Validate CODEBASE_MAP | `./scripts/validate.sh CODEBASE_MAP.md` |
 | Lint markdown | `markdownlint .` |
 
@@ -151,7 +151,7 @@ Developers using Claude Code and similar agents often get inconsistent results �
 │       └── shape-spec/            # Feature spec folder creation
 │
 ├── bin/                           # npm distribution entry point
-│   ├── claude-code-kit.js         # Node.js entry point for npx
+│   ├── agentic-code-kit.js        # Node.js entry point for npx
 │   └── cli.sh                     # Shell CLI implementation
 ├── package.json                   # npm package definition
 │
@@ -215,7 +215,7 @@ Developers using Claude Code and similar agents often get inconsistent results �
 
 ## Architecture
 
-ClaudeCodeKit is not a runtime application — it's a **configuration system** that layers on top of Claude Code CLI. It works through four mechanisms:
+Agentic Code Kit is not a runtime application — it's a **configuration system** that layers on top of Claude Code CLI. It works through four mechanisms:
 
 1. **Advisory rules** (`CLAUDE.md` → `agent_docs/`) — instructions the agent reads and follows. Can be conditionally loaded based on task type. Enforced by agent compliance, not technically.
 

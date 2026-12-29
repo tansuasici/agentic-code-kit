@@ -234,7 +234,7 @@ chore/short-description
 - Merge commits with `--merge` produce a synthesized merge commit whose body inherits the feature branch's HEAD subject. release-please then sees both the original commit AND the merge commit as separate `feat:`/`fix:` entries — every PR shows up twice in the changelog.
 - Squash merging produces one commit on `main` with the PR title as subject. release-please records one entry. Linear history.
 - Rebase merge avoids the duplicate problem too but pollutes `main` with the branch's intermediate commits.
-- Both `claude-code-kit` and `claude-code-kit-web` are configured GitHub-side to accept squash only — the other strategies are disabled at repo level.
+- Both `agentic-code-kit` and `agentic-code-kit-web` are configured GitHub-side to accept squash only — the other strategies are disabled at repo level.
 
 ---
 

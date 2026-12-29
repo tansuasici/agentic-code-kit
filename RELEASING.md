@@ -1,6 +1,6 @@
 # RELEASING
 
-How `@tansuasici/claude-code-kit` ships, plus the failure modes the npm side will surface if it isn't set up right. Read this before cutting a release.
+How `@tansuasici/agentic-code-kit` ships, plus the failure modes the npm side will surface if it isn't set up right. Read this before cutting a release.
 
 ## 1. Normal release (GitHub Actions)
 
@@ -33,13 +33,13 @@ Do not replace hosted Actions with a self-hosted runner on this repo. It is publ
 release-please's CLI talks to the GitHub API, not to Actions, so it does the same job from a terminal. Run it from an up-to-date `main` with `gh` signed in:
 
 ```bash
-npx --yes release-please@17.11.2 release-pr --token "$(gh auth token)" --repo-url tansuasici/claude-code-kit
+npx --yes release-please@17.11.2 release-pr --token "$(gh auth token)" --repo-url tansuasici/agentic-code-kit
 ```
 
 That opens (or updates) the `chore(main): release X.Y.Z` PR, which bumps `VERSION`, `package.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.release-please-manifest.json`, and `CHANGELOG.md`. Check out the PR branch, run `./scripts/ci-local.sh`, then merge it. After the merge:
 
 ```bash
-npx --yes release-please@17.11.2 github-release --token "$(gh auth token)" --repo-url tansuasici/claude-code-kit
+npx --yes release-please@17.11.2 github-release --token "$(gh auth token)" --repo-url tansuasici/agentic-code-kit
 ```
 
 That creates the `vX.Y.Z` tag and the GitHub release.
@@ -60,14 +60,14 @@ npm publish
 
 ```bash
 git checkout main
-npm view @tansuasici/claude-code-kit version
+npm view @tansuasici/agentic-code-kit version
 ```
 
 ## 2. NPM_TOKEN setup (one-time)
 
 Create a **Granular Access Token** at `https://www.npmjs.com/settings/<user>/tokens`:
 
-- Scope: `@tansuasici/claude-code-kit`
+- Scope: `@tansuasici/agentic-code-kit`
 - Permissions: Read + Write
 - Expiry: 1 year
 
@@ -87,7 +87,7 @@ git checkout vX.Y.Z
 npm login                                       # browser auth
 npm publish --access public                     # OTP prompt at terminal
 git checkout main
-npm view @tansuasici/claude-code-kit version    # verify
+npm view @tansuasici/agentic-code-kit version    # verify
 ```
 
 Then fix the underlying cause (almost always §3 above) so the next release doesn't need this step.
@@ -101,7 +101,7 @@ If a token is ever exposed (chat, logs, screenshots, terminal scrollback), revok
 `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json` versions stay in sync with the npm package via release-please — there is no separate publish step. Users install the plugin with:
 
 ```text
-/plugin marketplace add tansuasici/claude-plugins
+/plugin marketplace add tansuasici/agentic-plugins
 /plugin install code-kit@tansuasici
 ```
 

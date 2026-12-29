@@ -305,7 +305,7 @@ skills_only_install() {
     tmp="$DEST/$SO_KIT_DIR/.tmp.$$"
     rm -f "${DEST:?}/$SO_KIT_DIR"/.tmp.*   # from a run that was stopped
     {
-      echo "# Claude Code Kit --skills-only: what the kit wrote, as sha256<TAB>path. Don't edit."
+      echo "# Agentic Code Kit --skills-only: what the kit wrote, as sha256<TAB>path. Don't edit."
       printf '%s\n' "${entries[@]}" | LC_ALL=C sort -t"$(printf '\t')" -k2
     } > "$tmp"
     if cmp -s "$tmp" "$DEST/$SO_MANIFEST"; then rm -f "$tmp"; else mv "$tmp" "$DEST/$SO_MANIFEST"; fi

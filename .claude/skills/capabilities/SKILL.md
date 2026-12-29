@@ -1,6 +1,6 @@
 ---
 name: capabilities
-description: Summarize what the kit makes available in this project — user-invocable skills, review agents, active hooks, and enabled modules — as a one-shot onboarding briefing read live from disk. Use when you start in a kit-enabled project or ask "what's available here / what can I do". Do NOT use for install health (that's scripts/doctor.sh) or terminal skill listing (npx @tansuasici/claude-code-kit skills).
+description: Summarize what the kit makes available in this project — user-invocable skills, review agents, active hooks, and enabled modules — as a one-shot onboarding briefing read live from disk. Use when you start in a kit-enabled project or ask "what's available here / what can I do". Do NOT use for install health (that's scripts/doctor.sh) or terminal skill listing (npx @tansuasici/agentic-code-kit skills).
 user-invocable: true
 ---
 
@@ -21,8 +21,8 @@ When you (or the user) need a fast map of what this kit-enabled project can do:
 Do NOT use for:
 
 - Installation health, orphan hooks, or unfilled placeholders → run `scripts/doctor.sh`.
-- Listing skills from a terminal, outside a session → `npx @tansuasici/claude-code-kit skills`.
-- A portable capability file for other agents/tools → `npx @tansuasici/claude-code-kit generate agents-md`.
+- Listing skills from a terminal, outside a session → `npx @tansuasici/agentic-code-kit skills`.
+- A portable capability file for other agents/tools → `npx @tansuasici/agentic-code-kit generate agents-md`.
 
 ## Process
 
@@ -70,5 +70,5 @@ A single scannable briefing:
 
 - Read from disk every time → never stale; new skills/agents/hooks show up automatically.
 - Hooks run deterministically in the background. This lists them for *awareness*; it does not enable/disable them — edit `.claude/settings.json` (see `agent_docs/hooks.md`).
-- Complements, not replaces, the Claude Code `/` slash menu and `npx @tansuasici/claude-code-kit skills`.
+- Complements, not replaces, the Claude Code `/` slash menu and `npx @tansuasici/agentic-code-kit skills`.
 - Pairs with `scripts/doctor.sh`: capabilities = "what you have", doctor = "is it set up correctly".

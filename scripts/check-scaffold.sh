@@ -50,11 +50,11 @@ else
 fi
 
 # 1b. The generic map must be a blank template, not this repo's filled-in one.
-kitref=$(grep -c 'ClaudeCodeKit' scaffold/CODEBASE_MAP.md 2>/dev/null || true)
+kitref=$(grep -cE '(Claude|Agentic) ?Code ?Kit' scaffold/CODEBASE_MAP.md 2>/dev/null || true)
 if [ "${kitref:-0}" = "0" ]; then
   ok "generic CODEBASE_MAP.md is stack-agnostic"
 else
-  bad "scaffold/CODEBASE_MAP.md mentions ClaudeCodeKit ${kitref}× — it must be a blank template"
+  bad "scaffold/CODEBASE_MAP.md mentions Agentic Code Kit ${kitref}× — it must be a blank template"
 fi
 
 # 2. Templates present in both trees must not drift apart.

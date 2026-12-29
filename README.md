@@ -42,7 +42,7 @@ Or as a [Claude Code plugin](https://code.claude.com/docs/en/plugins):
 /plugin install code-kit@tansuasici
 ```
 
-> Installed it the old way, from the `tansuasici/claude-code-kit` marketplace (the kit was called Claude Code Kit then)? That install keeps working and keeps updating — nothing breaks. To move to the shared marketplace, uninstall the old `claude-code-kit` plugin and run the two lines above; the kit's commands are then under `/code-kit:*`.
+> Installed it from the kit's own marketplace, `claude-code-kit@claude-code-kit`? The kit was called Claude Code Kit then. The plugin is now `agentic-code-kit` there, and Claude Code moves your install to the new name when it updates the marketplace. The first session after that can start without the kit's hooks: run `/reload-plugins` once, or start a new session. If Claude Code reports `Plugin "claude-code-kit" not found` instead, or you want the shared marketplace, run `/plugin uninstall claude-code-kit@claude-code-kit` and then the two lines above. The kit's commands are under `/code-kit:*` either way.
 
 | Path | What you get | When to use |
 |---|---|---|
@@ -70,10 +70,16 @@ Then fill in `CODEBASE_MAP.md` with your project's details, fill in the brackets
 ### Uninstall
 
 ```bash
+npx @tansuasici/agentic-code-kit uninstall
+```
+
+or
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/uninstall.sh | bash
 ```
 
-It removes a file only while it is still exactly what the kit wrote. Files you wrote or edited stay, and it lists them. An install from before `.kit-baseline` existed needs one `install.sh --upgrade` first, which writes that record.
+It removes a file only while it is still exactly what the kit wrote. Files you wrote or edited stay, and it lists them. Kits up to v1.33.1 didn't record every file: `npx` recognises the rest by its contents, while `curl` leaves those files and lists them, unless you ran `--upgrade` first. For a `--skills-only` install, add `--skills-only` to the `npx` command. An install from before `.kit-baseline` existed needs one `install.sh --upgrade` first, which writes that record.
 
 | Flag | Description |
 |------|-------------|
@@ -134,7 +140,7 @@ It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and a
 |-----|----|
 | `--dry-run` | See what would change, without changing it |
 | `--upgrade` | Update the skills to this kit version |
-| `--uninstall` | Remove what this install wrote |
+| `--uninstall` | Remove what this install wrote (same as `npx @tansuasici/agentic-code-kit uninstall --skills-only`) |
 
 `.agents/kits/code-kit/manifest` records a checksum for every file. A file you edited is never overwritten or removed, and a skill folder that is already there under the same name, yours or another kit's, is skipped with a warning.
 
@@ -145,6 +151,7 @@ It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and a
 ```bash
 npx @tansuasici/agentic-code-kit init              # Install kit
 npx @tansuasici/agentic-code-kit init --skills-only  # Only the skills, in .agents/ (Codex, Antigravity, ...)
+npx @tansuasici/agentic-code-kit uninstall         # Remove the kit; your files stay (--skills-only for .agents/)
 npx @tansuasici/agentic-code-kit doctor            # Check installation health
 npx @tansuasici/agentic-code-kit skills            # List available /skill commands
 npx @tansuasici/agentic-code-kit convert all       # Export to Cursor/Windsurf/Aider/AGENTS.md + .agents/skills

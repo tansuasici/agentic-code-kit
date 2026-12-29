@@ -790,6 +790,21 @@ if git -C "$KIT_ROOT" rev-parse -q --verify 'v1.33.1^{commit}' >/dev/null 2>&1; 
   LEFT=$(cd "$P" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
   [ "$LEFT" = "./CLAUDE.project.md ./agent_docs/ours.md ./app.js " ] && cmp -s "$P/CLAUDE.project.md" "$XTMP/ours.project" \
     && pass "and uninstalls down to the user's own files" || fail "after uninstall: $LEFT"
+  for HOW in copy pipe; do
+    P="$XTMP/direct1331$HOW"; mkdir -p "$P"; echo "mine" > "$P/app.js"
+    (cd "$P" && bash "$XTMP/v1331/install.sh" --local "$XTMP/v1331") >/dev/null 2>&1 </dev/null
+    echo "- mine" >> "$P/tasks/todo.md"
+    if [ "$HOW" = copy ]; then
+      (cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force) >/dev/null 2>&1
+      LEFT=$(cd "$P" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
+      [ "$LEFT" = "./app.js ./tasks/todo.md " ] && pass "v1.33.1 uninstalls without an upgrade, VERSION included" || fail "after a direct uninstall: $LEFT"
+    else
+      # A script of the project's own at the place uninstall.sh looks for its library.
+      mkdir -p "$P/scripts/lib"; echo "touch '$P/RAN'" > "$P/scripts/lib/known-files.sh"; echo x > "$P/scripts/lib/shipped-hashes.txt"
+      (cd "$P" && bash -s -- --force < "$KIT_ROOT/uninstall.sh") >/dev/null 2>&1
+      [ ! -e "$P/RAN" ] && [ -f "$P/VERSION" ] && [ ! -e "$P/CLAUDE.md" ] && pass "through a pipe it uses its record only" || fail "piped uninstall"
+    fi
+  done
 fi
 
 echo "== folders that already exist get what's missing =="

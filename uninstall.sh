@@ -3,6 +3,7 @@
 # Agentic Code Kit — Uninstaller
 #
 # Usage:
+#   npx @tansuasici/agentic-code-kit uninstall [options]
 #   ./uninstall.sh              # Interactive — shows what will be removed, asks for confirmation
 #   ./uninstall.sh --dry-run    # Show what would be removed without deleting anything
 #   ./uninstall.sh --force      # Remove without confirmation
@@ -196,6 +197,17 @@ if [ -z "$(file_hash "$BASELINE")" ]; then
   error "No sha256 tool found (sha256sum, shasum or python3), so the kit's files can't be told from yours. Nothing was removed."
 fi
 
+# Kits up to v1.33.1 recorded less than they wrote. Run from a copy of the kit, this
+# recognises the rest too; run alone (curl), it lists them under "Stays".
+KNOWN=""
+# Through a pipe BASH_SOURCE is empty; a guess would be the project's own scripts/.
+KIT_LIB=""
+if [ -n "${BASH_SOURCE[0]:-}" ]; then KIT_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/lib"; fi
+if [ -n "$KIT_LIB" ] && [ -f "$KIT_LIB/known-files.sh" ] && [ -f "$KIT_LIB/shipped-hashes.txt" ]; then
+  . "$KIT_LIB/known-files.sh"
+  KNOWN=$(known_files "$KIT_LIB/shipped-hashes.txt" "$BASELINE")
+fi
+
 # The record sits in the project, where anyone can edit it: only a path the kit
 # installs to counts, and none that leads out of the project. Git may have checked
 # it out with CRLF line ends.
@@ -208,7 +220,7 @@ RECORD=$(awk -F'\t' -v files="$KIT_ROOT_FILES $KIT_CLAUDE_FILES" -v dirs="$KIT_D
   /^#/ || NF != 2 || $2 ~ /(^|\/)\.\.(\/|$)/ { next }
   { p = $2; sub(/\.kit-new(\.[0-9]+)?$/, "", p); ok = p in ours
     for (i = 1; i <= m && !ok; i++) ok = index($2, d[i] "/") == 1 }
-  ok' "$BASELINE")
+  ok' "$BASELINE" <(printf '%s\n' "$KNOWN"))
 PRESENT=()
 while IFS=$'\t' read -r _ rel; do
   if [ -n "$rel" ] && [ -f "$DEST/$rel" ] && [ ! -L "$DEST/$rel" ] && ! through_link "$rel"; then PRESENT+=("$rel"); fi
@@ -238,7 +250,7 @@ while IFS= read -r rel; do
 done < <(
   cd "$DEST" && for p in $KIT_ROOT_FILES $KIT_DIRS .claude/settings.json .kit-backup; do
     if [ -e "$p" ] || [ -L "$p" ]; then find "$p" ! -type d ! -name .DS_Store; fi
-  done | awk -F'\t' 'NR == FNR { sub(/\r$/, ""); if (NF == 2) known[$2] = 1; next } !($0 in known)' "$BASELINE" - | LC_ALL=C sort
+  done | awk -F'\t' 'NR == FNR { sub(/\r$/, ""); if (NF == 2) known[$2] = 1; next } !($0 in known)' <(cat "$BASELINE"; printf '\n%s\n' "$KNOWN") - | LC_ALL=C sort
 )
 
 # --- Show it ---

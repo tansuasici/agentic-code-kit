@@ -20,6 +20,7 @@
     "developer-tools"
   ],
   "bin": {
+    "agentic-code-kit": "bin/agentic-code-kit.js",
     "cck": "bin/agentic-code-kit.js"
   },
   "scripts": {
@@ -52,6 +53,7 @@
     ".claude/mcp-allowlist.txt.example",
     "scaffold/",
     "scripts/lib/manifest.sh",
+    "scripts/lib/known-files.sh",
     "scripts/lib/shipped-hashes.txt",
     "scripts/lib/skills-only.sed",
     "scripts/lib/skills-only.sh",

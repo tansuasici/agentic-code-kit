@@ -99,6 +99,11 @@ so_stage() {
     mv "$kit/agents/$name.tmp" "$kit/agents/$name.md"
   done
   so_adapt "$CLONE_DIR/agent_docs/architecture-language.md" "$kit/agent_docs/architecture-language.md"
+  # Only the section the skills point to.
+  awk '/^### /{ on = ($0 == "### Team Playbook") } /^## /{ on = 0 } on' "$CLONE_DIR/agent_docs/conventions.md" > "$kit/playbook.tmp"
+  so_adapt "$kit/playbook.tmp" "$kit/playbook.adapted"
+  { printf '# Code Conventions\n\n'; cat -s "$kit/playbook.adapted" | sed -e '$ { /^$/d; }' -e 's/^### /## /'; } > "$kit/agent_docs/conventions.md"
+  rm -f "$kit/playbook.tmp" "$kit/playbook.adapted"
   # Only the plan template: the rest of workflow.md is about Claude Code sessions.
   awk '
     /^```/ { fence = !fence }

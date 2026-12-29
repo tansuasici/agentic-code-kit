@@ -203,6 +203,15 @@ If you genuinely cannot follow one of these (e.g. the file is empty, or you're c
 
 ## Git Hygiene
 
+### Team Playbook
+
+When the project has `playbook/process/` or `playbook/conventions/` (from the playbook kit), those files hold the team's written standards. Read the matching one first; it wins over this kit's own text on:
+
+- branches, commits, pull requests and merging — `playbook/process/`
+- stack rules for .NET, Next.js and Python — `playbook/conventions/`
+
+The project's own rules (`CLAUDE.project.md`, `AGENTS.md`) win over both. The kit's hooks and approval rules apply either way: a playbook never loosens them. Without those folders, nothing changes.
+
 ### Branches
 
 ```text

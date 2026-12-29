@@ -228,6 +228,9 @@ Each scenario runs in a **fresh temp directory** — no shared state between sce
 | s204 | `prompt-router-output-is-valid-json` | Several reminders at once → one valid JSON object |
 | s205 | `skill-reminders-reach-claude` | The optional skill-compliance and skill-extract-reminder hooks reach Claude |
 | s206 | `session-start-plugin-project-rules-win` | Plugin mode: the project's own rules and task tracker win over the kit's ruleset |
+| s207 | `conventional-commit-allows-breaking` | `feat!: …` → allowed |
+| s208 | `conventional-commit-allows-scoped-breaking` | `feat(api)!: …` → allowed |
+| s209 | `conventional-commit-allows-revert` | `revert: …` → allowed |
 
 ## Add a scenario
 

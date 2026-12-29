@@ -56,6 +56,7 @@ check "retro is installed as code-retro, always" eval '[ ! -e "$E/.agents/skills
 check "and every mention follows" eval '! grep -rqE "/retro([^a-z/-]|$)" "$E/.agents/skills" && grep -q "/code-retro" "$E/.agents/skills/pulse/SKILL.md"'
 
 echo "== content =="
+check "open-pr defers to a team playbook" eval 'grep -q "agents/kits/code-kit/agent_docs/conventions.md → Team Playbook" "$E/.agents/skills/open-pr/SKILL.md" && grep -q "^## Team Playbook" "$E/.agents/kits/code-kit/agent_docs/conventions.md" && grep -q "playbook/process/" "$E/.agents/kits/code-kit/agent_docs/conventions.md"'
 bad=""
 for f in "$E"/.agents/skills/*/SKILL.md; do
   keys=$(awk '/^---$/{ n++; next } n == 1 { sub(/:.*/, ""); printf "%s ", $0 } n >= 2 { exit }' "$f")

@@ -35,6 +35,7 @@ This is the single most important rule for long sessions.
 ---
 
 ## Tech-Specific Rules
+If `playbook/conventions/python.md` exists, read it first: it wins over this section (`agent_docs/conventions.md → Team Playbook`).
 
 ### Django
 - Fat models, thin views, skinny templates. Business logic lives in models or a `services.py`, not in views.

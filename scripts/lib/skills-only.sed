@@ -89,5 +89,7 @@ s/agent_docs\//.agents\/kits\/code-kit\/@docs@\//g
 s/@docs@/agent_docs/g
 
 # --- Rules file ------------------------------------------------------------------
+s/`CLAUDE\.project\.md`, `AGENTS\.md`/`AGENTS.md`/
+s/The kit.s hooks and approval rules apply either way: a playbook never loosens them\./Approval rules apply either way: a playbook never loosens them./
 s/CLAUDE\.project\.md/AGENTS.md/g
 s/CLAUDE\.md/AGENTS.md/g

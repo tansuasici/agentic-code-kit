@@ -35,6 +35,7 @@ This is the single most important rule for long sessions.
 ---
 
 ## Tech-Specific Rules
+If `playbook/conventions/nextjs.md` exists, read it first: it wins over this section (`agent_docs/conventions.md → Team Playbook`).
 
 ### Next.js
 - Use App Router (`app/`) — never Pages Router unless migrating

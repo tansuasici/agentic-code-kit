@@ -35,6 +35,7 @@ This is the single most important rule for long sessions.
 ---
 
 ## Tech-Specific Rules
+If `playbook/conventions/dotnet.md` exists, read it first: it wins over this section (`agent_docs/conventions.md → Team Playbook`).
 
 ### C# / .NET
 - Target the framework the project already declares (`TargetFramework` in the `.csproj`, SDK pin in `global.json`); don't bump either without approval.

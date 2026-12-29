@@ -15,6 +15,8 @@ Before starting, Read `.hook-state/agent-handoff.md` if it exists — the previo
 
 Before reviewing, read the project's `REVIEW.md` if it has one — the version on the default branch, so a change can't loosen its own review: `git show "$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)":REVIEW.md`. If that fails, use the working-tree `REVIEW.md` and say so in the report. Its rules come first: what it calls always Important is CRITICAL or MAJOR, what it says to skip is skipped, and its nit limit replaces the default below.
 
+If `playbook/conventions/` has a file for the stack, the change is held to it; it wins over this kit's own conventions (`agent_docs/conventions.md → Team Playbook`).
+
 ## Re-reviews
 
 When the change was reviewed before (you're given the earlier findings, or the commits since), review only what changed since then. Don't repeat findings that were fixed, or that the author declined with a reason — list declined ones once under FYI if you still disagree. A CRITICAL or MAJOR that was neither fixed nor declined stays in the report, marked *still open*. One review round per change is the goal; don't invent new nits on lines nobody touched.

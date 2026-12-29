@@ -3,8 +3,8 @@
 # conventional-commit.sh — PreToolUse hook
 # Validates commit messages follow conventional commit format
 #
-# Format: <type>: <description>
-# Types: feat, fix, refactor, test, docs, chore, perf, ci, build, style
+# Format: <type>[(scope)][!]: <description>   (! marks a breaking change)
+# Types: feat, fix, refactor, test, docs, chore, perf, ci, build, style, revert
 #
 
 set -euo pipefail
@@ -50,21 +50,22 @@ fi
 IFS= read -r FIRST_LINE < <(printf '%s\n' "$MSG")
 
 # Validate conventional commit format
-VALID_TYPES="feat|fix|refactor|test|docs|chore|perf|ci|build|style"
+VALID_TYPES="feat|fix|refactor|test|docs|chore|perf|ci|build|style|revert"
 
-if ! matches "$FIRST_LINE" -E "^($VALID_TYPES)(\(.+\))?: .+"; then
+if ! matches "$FIRST_LINE" -E "^($VALID_TYPES)(\(.+\))?!?: .+"; then
   {
     echo "BLOCKED: Commit message doesn't follow conventional commit format"
     echo ""
     echo "  Got:      $FIRST_LINE"
-    echo "  Expected: <type>: <description>"
+    echo "  Expected: <type>[(scope)][!]: <description>   (! marks a breaking change)"
     echo ""
-    echo "  Valid types: feat, fix, refactor, test, docs, chore, perf, ci, build, style"
+    echo "  Valid types: feat, fix, refactor, test, docs, chore, perf, ci, build, style, revert"
     echo ""
     echo "  Examples:"
     echo "    feat: add user search endpoint"
     echo "    fix: handle null response from auth API"
     echo "    refactor(auth): simplify token validation"
+    echo "    feat(api)!: drop the v1 endpoints"
   } >&2
   exit 2
 fi

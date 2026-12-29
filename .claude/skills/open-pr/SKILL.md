@@ -21,6 +21,8 @@ Invoke with `/open-pr` when:
 
 ## Process
 
+If the project has `playbook/process/`, its rules for branches, commits and pull requests win over the ones below — see `agent_docs/conventions.md → Team Playbook`.
+
 ### Phase 1: Pre-flight Checks
 
 Before anything else, verify readiness:
@@ -75,7 +77,7 @@ Generate or update CHANGELOG from commit history:
 2. **Categorize commits** since last release:
    - Features (`feat:`)
    - Bug Fixes (`fix:`)
-   - Breaking Changes (`BREAKING CHANGE:`)
+   - Breaking Changes (`BREAKING CHANGE:`, or `!` before the colon)
    - Other (refactor, perf, docs)
 3. **Draft entry** with human-readable descriptions (not raw commit messages)
 4. **Present to user** for review before writing

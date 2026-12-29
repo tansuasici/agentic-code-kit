@@ -77,7 +77,7 @@ Verify full keyboard operability:
 Check visual design compliance:
 
 **Color & Contrast**
-- Text contrast ratio ≥ 4.5:1 (normal text) or ≥ 3:1 (large text, 18px+ or 14px+ bold)
+- Text contrast ratio ≥ 4.5:1 (normal text) or ≥ 3:1 (large text: 18pt / 24px and up, or 14pt / about 18.66px and up in bold)
 - UI component contrast ≥ 3:1 against adjacent colors
 - Information is not conveyed by color alone (add icons, patterns, or text)
 - Focus indicators have sufficient contrast

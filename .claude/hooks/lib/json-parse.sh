@@ -65,6 +65,26 @@ emit_context() {
   printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$1" "$body"
 }
 
+# matches TEXT GREP_ARGS... — whether grep finds a match in TEXT.
+#
+# Two shorter ways let a command through a guard hook. `echo "$TEXT" | grep -q`
+# under pipefail: grep stops at the first match, the writer of a long TEXT dies of
+# SIGPIPE, and the match counts as a miss. grep -q <<<"$TEXT": a here-string needs a
+# temp file, so with a full disk or a read-only sandbox grep never runs. The C
+# locale keeps grep fast on long text and lets no invalid byte stop it.
+matches() {
+  local text="$1"
+  shift
+  (set +o pipefail; printf '%s\n' "$text" 2>/dev/null | LC_ALL=C grep -q "$@")
+}
+
+# pick TEXT GREP_ARGS... — what grep prints for TEXT; nothing when nothing matches.
+pick() {
+  local text="$1"
+  shift
+  printf '%s\n' "$text" | LC_ALL=C grep "$@" || true
+}
+
 parse_json_field() {
   local field="${1:-}"
 

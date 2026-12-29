@@ -143,7 +143,7 @@ while IFS= read -r r; do
   if [ -n "$r" ] && { root_has_state "$r" || [ -n "$(unrecorded_for "$r")" ]; }; then
     ACTIVE="$ACTIVE$r$NL"
   fi
-done <<<"$ROOTS"
+done < <(printf '%s\n' "$ROOTS")
 
 # No state → no gated edits happened (or hooks weren't wired) → allow stop
 if [ -z "$ACTIVE" ]; then
@@ -212,7 +212,7 @@ tsv_lines() {
     case "$live" in *"$NL$scope$NL"*) continue ;; esac
     printf 'orphan\t%s\t%s\t%s\n' "$st" "$scope" "$detail"
     live="$live$scope$NL"
-  done <<<"$dead"
+  done < <(printf '%s\n' "$dead")
 }
 
 # v2_relevant STATE — whether a per-file state that can't be read without python3
@@ -237,14 +237,14 @@ v2_relevant() {
   local flat records lists
   flat=$(tr '\n' ' ' <"$1" 2>/dev/null) || return 0
   case "$flat" in *"\"$SID\""*) return 0 ;; esac
-  if grep -q '"sessions"[[:space:]]*:[[:space:]]*\(null\|\[[[:space:]]*\]\)' <<<"$flat"; then
+  if matches "$flat" '"sessions"[[:space:]]*:[[:space:]]*\(null\|\[[[:space:]]*\]\)'; then
     return 0
   fi
-  if grep -q '"sessions"[[:space:]]*:[[:space:]]*\[[^]]*"-"' <<<"$flat"; then
+  if matches "$flat" '"sessions"[[:space:]]*:[[:space:]]*\[[^]]*"-"'; then
     return 0
   fi
-  records=$(grep -o '"hash"[[:space:]]*:' <<<"$flat" | grep -c . || true)
-  lists=$(grep -o '"sessions"[[:space:]]*:' <<<"$flat" | grep -c . || true)
+  records=$(pick "$flat" -o '"hash"[[:space:]]*:' | grep -c . || true)
+  lists=$(pick "$flat" -o '"sessions"[[:space:]]*:' | grep -c . || true)
   [ "${records:-0}" -gt "${lists:-0}" ]
 }
 
@@ -290,7 +290,7 @@ root_lines() {
       *"${NL}tracked$TAB$f$NL"*) ;;
       *) rem="$rem$f$NL" ;;
     esac
-  done <<<"$(unrecorded_for "$root")"
+  done < <(printf '%s\n' "$(unrecorded_for "$root")")
   if [ -f "$hs/quality-gate-state.json" ]; then
     if python3_usable; then
       if [ -n "$(project_commands_error "$root")" ]; then
@@ -299,7 +299,7 @@ root_lines() {
       args=()
       while IFS= read -r f; do
         if [ -n "$f" ]; then args[${#args[@]}]="$f"; fi
-      done <<<"$rem"
+      done < <(printf '%s\n' "$rem")
       rem=""
       # On failure gate_state_lines prints an "error" line, which blocks.
       gate_state_lines "$hs/quality-gate-state.json" "$config_ok" "$SID" ${args[@]+"${args[@]}"} || true
@@ -311,7 +311,7 @@ root_lines() {
   fi
   while IFS= read -r f; do
     if [ -n "$f" ]; then printf 'unrecorded\t%s\n' "$f"; fi
-  done <<<"$rem"
+  done < <(printf '%s\n' "$rem")
 }
 
 # reverify FILE — re-run quality-gate.sh on FILE within what is left of the budget.
@@ -346,11 +346,11 @@ check_root() {
         *) seen="$seen$b$NL"; stale="$stale$a$NL"; n=$((n + 1)) ;;
       esac
     fi
-  done <<<"$lines"
+  done < <(printf '%s\n' "$lines")
   if [ -n "$stale" ]; then
     while IFS= read -r f; do
       if [ -n "$f" ]; then reverify "$f"; fi
-    done <<<"$stale"
+    done < <(printf '%s\n' "$stale")
     lines=$(root_lines "$root")
   fi
   if [ "$BUDGET_SPENT" = 1 ]; then
@@ -392,7 +392,7 @@ check_root() {
         UNVERIFIED="${UNVERIFIED}$(rel "$root" "$a") ($(dash "$b")); "
         ;;
     esac
-  done <<<"$lines"
+  done < <(printf '%s\n' "$lines")
 
   if [ -n "$blocks" ]; then
     BLOCK_LIST="${BLOCK_LIST}${blocks}"
@@ -402,7 +402,7 @@ check_root() {
 
 while IFS= read -r r <&3; do
   if [ -n "$r" ]; then check_root "$r"; fi
-done 3<<<"$ACTIVE"
+done 3< <(printf '%s\n' "$ACTIVE")
 
 if [ -n "$BLOCK_LIST" ]; then
   bump_counter "$ROOT/.hook-state/hook-firings.json" "stop-gate"
@@ -413,13 +413,10 @@ To reset it, delete quality-gate-state.json and last_quality_gate.json in
 ${UNREADABLE}then save the files you edited again so their checks re-run.
 "
   fi
-  MSG=$(cat <<EOF
-BLOCKED by stop-gate.sh: the quality gate has not passed for every file edited this session.
+  MSG="BLOCKED by stop-gate.sh: the quality gate has not passed for every file edited this session.
 ${BLOCK_LIST}${SHOWN_STATE}
 ${RESET_HELP}Fix the failing check and re-run, or set SKIP_QUALITY_GATE=1 if the
-failure is unrelated to your change (e.g. broken test infrastructure).
-EOF
-)
+failure is unrelated to your change (e.g. broken test infrastructure)."
   stop_block stop-gate "$ROOT" "$SID" "$MSG"
 fi
 

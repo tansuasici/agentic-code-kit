@@ -61,6 +61,7 @@ check "Markdown Lint"           markdown_lint
 check "Link Check"              link_check
 check "Template Validation"     ./scripts/check-templates.sh
 check "KitBench"                ./scripts/run-bench.sh
+check "Guard hooks"             bash scripts/test-guard-hooks.sh
 check "Install smoke test"      bash scripts/test-install.sh
 check "Other-kit refusal"       bash scripts/test-other-kit.sh
 check "Skills-only install"    bash scripts/test-skills-only.sh

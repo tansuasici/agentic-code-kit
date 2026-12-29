@@ -138,7 +138,7 @@ if RUN_RED=$(test_run_red "$RUNLOG" "$ROOT" "$SID"); then
     [ -n "${t:-}" ] || continue
     RED="$RED$t — $st$NL"
     RED_COUNT=$((RED_COUNT + 1))
-  done <<<"$RUN_RED"
+  done < <(printf '%s\n' "$RUN_RED")
 else
   unreadable "$RUNLOG"
 fi

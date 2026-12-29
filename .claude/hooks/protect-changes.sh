@@ -222,30 +222,30 @@ fi
 if [ "$BLOCKED" = true ]; then
   bump_counter "$ROOT/.hook-state/hook-firings.json" "protect-changes"
   if [ "$CONFIG_EDIT" = true ]; then
-    cat <<EOF >&2
-BLOCKED by protect-changes.sh: $FILE_PATH
-Reason: $REASON
-
-To proceed, the user either makes the edit themselves, or restarts the
-session with CLAUDE_APPROVED=1 (e.g. CLAUDE_APPROVED=1 claude). Claude can't
-set it: the settings env is one of the files this blocks. Show the user the
-exact change you want and why.
-EOF
+    {
+      echo "BLOCKED by protect-changes.sh: $FILE_PATH"
+      echo "Reason: $REASON"
+      echo ""
+      echo "To proceed, the user either makes the edit themselves, or restarts the"
+      echo "session with CLAUDE_APPROVED=1 (e.g. CLAUDE_APPROVED=1 claude). Claude can't"
+      echo "set it: the settings env is one of the files this blocks. Show the user the"
+      echo "exact change you want and why."
+    } >&2
     exit 2
   fi
-  cat <<EOF >&2
-BLOCKED by protect-changes.sh: $FILE_PATH
-Reason: $REASON
-
-To proceed:
-  1. Stop and present 2+ approaches with tradeoffs (per CLAUDE.md → Protected Changes)
-  2. Record the decision in tasks/decisions.md using the ADR template
-  3. Re-run with CLAUDE_APPROVED=1 in the environment
-
-If this path should never need approval in this project (docs, say), the user
-can list a glob for it in .claude/protect-changes.allow (see hooks.md). Don't
-write that file yourself, by any means: suggest the line to the user.
-EOF
+  {
+    echo "BLOCKED by protect-changes.sh: $FILE_PATH"
+    echo "Reason: $REASON"
+    echo ""
+    echo "To proceed:"
+    echo "  1. Stop and present 2+ approaches with tradeoffs (per CLAUDE.md → Protected Changes)"
+    echo "  2. Record the decision in tasks/decisions.md using the ADR template"
+    echo "  3. Re-run with CLAUDE_APPROVED=1 in the environment"
+    echo ""
+    echo "If this path should never need approval in this project (docs, say), the user"
+    echo "can list a glob for it in .claude/protect-changes.allow (see hooks.md). Don't"
+    echo "write that file yourself, by any means: suggest the line to the user."
+  } >&2
   exit 2
 fi
 

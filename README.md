@@ -594,7 +594,7 @@ Before opening a PR, run the same checks CI does. Each npm script is a thin alia
 
 | Command | What it runs |
 |---------|--------------|
-| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another Claude kit) + `test-skills-only.sh` (`--skills-only`) + `test-cli.sh` (npx entry point) |
+| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-guard-hooks.sh` (blocking hooks on a full disk and with very long commands) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another Claude kit) + `test-skills-only.sh` (`--skills-only`) + `test-cli.sh` (npx entry point) |
 | `npm run bench` | KitBench only |
 | `npm run test:install` | Install/upgrade/uninstall smoke test only |
 | `npm run test:other-kit` | Refusal next to another Claude kit only |
@@ -609,6 +609,7 @@ The kit's own maintenance scripts stay in this repo — `install.sh` doesn't cop
 | Script | What it does |
 |--------|-------------|
 | `./scripts/run-bench.sh` | Runs KitBench — every hook scenario in `bench/scenarios/` (CI runs this on each PR) |
+| `./scripts/test-guard-hooks.sh` | Checks that the blocking hooks still block when no file can be written and when a command is very long (CI runs this on ubuntu + macOS) |
 | `./scripts/test-install.sh` | Smoke-tests install → upgrade → uninstall on a throwaway project (CI runs this on ubuntu + macOS) |
 | `./scripts/test-other-kit.sh` | Checks that `install.sh` and `uninstall.sh` refuse a folder with another Claude kit (CI runs this on ubuntu + macOS) |
 | `./scripts/test-skills-only.sh` | Checks `--skills-only`: what it writes, broken paths, upgrade, uninstall, name clashes (CI runs this on ubuntu + macOS) |

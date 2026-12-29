@@ -12,6 +12,11 @@ set -euo pipefail
 INPUT=$(cat)
 HOOK_LIB="$(cd "$(dirname "$0")/lib" 2>/dev/null && pwd)"
 source "$HOOK_LIB/json-parse.sh"
+# An older or edited library without the matcher would make every check a miss.
+if ! declare -F matches >/dev/null; then
+  echo "BLOCKED: $(basename "$0") needs a newer .claude/hooks/lib/json-parse.sh. Reinstall kit hooks (cck init --upgrade)." >&2
+  exit 2
+fi
 
 TOOL_NAME=$(parse_json_field "tool_name")
 
@@ -22,7 +27,7 @@ COMMAND=$(parse_json_field "command")
 [ -z "$COMMAND" ] && exit 0
 
 # Only check git commit commands
-if ! grep -qE 'git\s+commit' <<< "$COMMAND"; then
+if ! matches "$COMMAND" -E 'git\s+commit'; then
   exit 0
 fi
 
@@ -42,12 +47,12 @@ if [ -z "$MSG" ]; then
 fi
 
 # Get first line of commit message
-FIRST_LINE=$(echo "$MSG" | head -1)
+IFS= read -r FIRST_LINE < <(printf '%s\n' "$MSG")
 
 # Validate conventional commit format
 VALID_TYPES="feat|fix|refactor|test|docs|chore|perf|ci|build|style"
 
-if ! grep -qE "^($VALID_TYPES)(\(.+\))?: .+" <<< "$FIRST_LINE"; then
+if ! matches "$FIRST_LINE" -E "^($VALID_TYPES)(\(.+\))?: .+"; then
   {
     echo "BLOCKED: Commit message doesn't follow conventional commit format"
     echo ""

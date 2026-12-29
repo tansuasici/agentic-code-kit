@@ -444,7 +444,7 @@ gate_lines_prune() {
   [ -f "$f" ] || return 0
   cutoff=$(( $(date +%s) - $3 * 86400 ))
   while IFS= read -r line; do
-    IFS=$'\t' read -r -a parts <<<"$line"
+    IFS=$'\t' read -r -a parts < <(printf '%s\n' "$line")
     case "${parts[n-1]:-}" in
       ''|*[!0-9]*) return 0 ;;  # not an epoch: keep the file
     esac

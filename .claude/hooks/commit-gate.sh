@@ -71,11 +71,17 @@ HOOK_LIB="$HOOK_DIR/lib"
 
 [ -r "$HOOK_LIB/json-parse.sh" ] || exit 0
 source "$HOOK_LIB/json-parse.sh"
+# An older or edited library without the matcher would miss every commit.
+if ! declare -F matches >/dev/null; then
+  [ "$STRICT" = "1" ] || exit 0
+  echo "BLOCKED by commit-gate.sh: it needs a newer .claude/hooks/lib/json-parse.sh. Reinstall kit hooks (cck init --upgrade)." >&2
+  exit 2
+fi
 
 TOOL_NAME=$(parse_json_field "tool_name")
 [ "$TOOL_NAME" != "Bash" ] && exit 0
 COMMAND=$(parse_json_field "command")
-if ! grep -qE 'git\s+commit' <<<"$COMMAND"; then exit 0; fi
+if ! matches "$COMMAND" -E 'git\s+commit'; then exit 0; fi
 
 # From here on this IS a check-in, so in strict an unexpected error must not read
 # as "clean" — the same fail-closed trap test-first-gate.sh arms only in strict.
@@ -136,7 +142,7 @@ if [ -f "$STATE" ]; then
         stale)
           STALE="$STALE  - $(rel "$a") — stale: changed since its last check$(dash "${c:--}")$NL" ;;
       esac
-    done <<<"$(gate_state_lines "$STATE" "$CONFIG_OK" "$SID" || true)"
+    done < <(printf '%s\n' "$(gate_state_lines "$STATE" "$CONFIG_OK" "$SID" || true)")
   elif [ "$STRICT" = "1" ]; then
     RED="$RED  - $STATE can't be read: python3 is missing or doesn't run (on macOS, xcode-select --install)$NL"
   fi
@@ -150,7 +156,7 @@ fi
 while IFS="$TAB" read -r t st src _; do
   [ -n "${t:-}" ] || continue
   RED="$RED  - $t — $st${src:+ (covers $src)}$NL"
-done <<<"$RUN_RED"
+done < <(printf '%s\n' "$RUN_RED")
 
 [ -n "$RED$STALE" ] || exit 0
 
@@ -168,14 +174,14 @@ if [ "$STRICT" = "1" ] && [ -n "$RED" ]; then
     source "$HOOK_LIB/state-counter.sh"
     bump_counter "$ROOT/.hook-state/hook-firings.json" "commit-gate"
   fi
-  cat <<EOF >&2
-BLOCKED by commit-gate.sh: this check-in carries work whose checks did not pass.
-$MESSAGE
-A commit is a claim that the build is not broken (Clean Check-in). Fix the check
-or the test and commit again. If the failure is unrelated to this change — broken
-test infrastructure, a spike, a refactor — set SKIP_QUALITY_GATE=1 or
-SKIP_TEST_FIRST=1 for this session and say why in the commit message.
-EOF
+  {
+    echo "BLOCKED by commit-gate.sh: this check-in carries work whose checks did not pass."
+    echo "$MESSAGE"
+    echo "A commit is a claim that the build is not broken (Clean Check-in). Fix the check"
+    echo "or the test and commit again. If the failure is unrelated to this change — broken"
+    echo "test infrastructure, a spike, a refactor — set SKIP_QUALITY_GATE=1 or"
+    echo "SKIP_TEST_FIRST=1 for this session and say why in the commit message."
+  } >&2
   exit 2
 fi
 

@@ -163,7 +163,7 @@ test_path_for() {
       printf '%s\n' "$dir/$name"
       return 0
     fi
-  done <<<"$cands"
+  done < <(printf '%s\n' "$cands")
 
   # Test directories at or above the file. One bounded find per directory, with
   # every candidate name in a single expression — a nudge must not cost a tree walk.
@@ -176,7 +176,7 @@ test_path_for() {
     else
       args+=(-o -name "$name")
     fi
-  done <<<"$cands"
+  done < <(printf '%s\n' "$cands")
   [ "${#args[@]}" -gt 0 ] || return 1
 
   local tdir hit
@@ -187,7 +187,7 @@ test_path_for() {
       printf '%s\n' "$hit"
       return 0
     fi
-  done <<<"$(_tp_dirs "$dir")"
+  done < <(printf '%s\n' "$(_tp_dirs "$dir")")
   return 1
 }
 

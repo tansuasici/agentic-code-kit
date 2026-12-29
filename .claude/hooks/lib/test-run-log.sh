@@ -52,5 +52,5 @@ test_run_red() {
     case "${st:-}" in failed|timeout|error) ;; *) continue ;; esac
     [ -f "$root/$t" ] || continue
     printf '%s\t%s\t%s\t%s\n' "$t" "$st" "${src:--}" "${detail:--}"
-  done <<<"$(sed -n '1!G;h;$p' "$log" 2>/dev/null)"
+  done < <(printf '%s\n' "$(sed -n '1!G;h;$p' "$log" 2>/dev/null)")
 }

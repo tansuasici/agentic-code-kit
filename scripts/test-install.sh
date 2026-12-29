@@ -631,6 +631,31 @@ fresh() {
   local p="$1"; shift
   mkdir -p "$p" && kit "$p" .install.log "$@"
 }
+# install.sh asks on the terminal before it goes on next to an existing CLAUDE.md.
+kit_yes() {  # <project> <log>
+  ( cd "$1" && python3 - "$SRC" > "$1/$2" 2>&1 <<'PY'
+import os, pty, sys
+kit = sys.argv[1]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", kit + "/install.sh", "--local", kit])
+out = b""
+while True:
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    out += data
+    if b"Continue? (y/N)" in out:
+        os.write(fd, b"y")
+        sys.stdout.write(out.decode(errors="replace")); out = b""
+sys.stdout.write(out.decode(errors="replace"))
+sys.exit(1 if os.waitpid(pid, 0)[1] else 0)
+PY
+  )
+}
 # snap <dir> — every file (not following links) with its checksum; logs excluded.
 snap() { find "$1" -type f ! -name '.*.log' -exec cksum {} + | LC_ALL=C sort; }
 strip_log() { sed "s/$(printf '\033')\[[0-9;]*m//g" "$1"; }
@@ -692,29 +717,7 @@ for f in $OWN; do mkdir -p "$P/$(dirname "$f")"; printf 'my own %s' "$f" > "$P/$
 printf '{"hooks":{}}' > "$P/.claude/settings.json"
 own_snap() { ( cd "$P" && cksum $OWN ); }
 OWN_BEFORE=$(own_snap)
-# install.sh asks on the terminal before it goes on next to an existing CLAUDE.md.
-( cd "$P" && python3 - "$KIT_ROOT" > "$P/.install.log" 2>&1 <<'PY'
-import os, pty, sys
-kit = sys.argv[1]
-pid, fd = pty.fork()
-if pid == 0:
-    os.execvp("bash", ["bash", kit + "/install.sh", "--local", kit])
-out = b""
-while True:
-    try:
-        data = os.read(fd, 4096)
-    except OSError:
-        break
-    if not data:
-        break
-    out += data
-    if b"Continue? (y/N)" in out:
-        os.write(fd, b"y")
-        sys.stdout.write(out.decode(errors="replace")); out = b""
-sys.stdout.write(out.decode(errors="replace"))
-sys.exit(1 if os.waitpid(pid, 0)[1] else 0)
-PY
-) || fail "install failed over a project's own files"
+kit_yes "$P" .install.log || fail "install failed over a project's own files"
 grep -q 'Continue?' "$P/.install.log" && assert_file "$P/.kit-baseline"
 [ "$(own_snap)" = "$OWN_BEFORE" ] && pass "install keeps every one, byte for byte" || fail "install changed: $(diff <(echo "$OWN_BEFORE") <(own_snap) | tr '\n' ' ')"
 kit "$P" .diff.log --diff || fail "--diff failed over a project's own files"
@@ -738,6 +741,40 @@ LEFT=$(cd "$P" && find . -type f ! -name '.*.log' | sed 's|^\./||' | LC_ALL=C so
 [ "$LEFT" = "$(printf '%s\n' $OWN | LC_ALL=C sort)" ] && pass "and nothing of the kit's is left" || fail "left behind: $(comm -23 <(echo "$LEFT") <(printf '%s\n' $OWN | LC_ALL=C sort) | tr '\n' ' ')"
 MISSED=""; for f in $OWN; do grep -qF "$f" "$P/.uninstall.log" || MISSED="$MISSED $f"; done
 [ -z "$MISSED" ] && pass "it lists every file it kept" || fail "uninstall doesn't list:$MISSED"
+
+echo "== folders that already exist get what's missing =="
+# One file of the project's own in a folder used to keep every kit file out of it.
+P="$XTMP/partial"
+MINE=".claude/skills/mine/SKILL.md .claude/skills/debug/SKILL.md .claude/hooks/mine.sh .claude/agents/planner.md agent_docs/mine.md scripts/validate.sh tasks/mine.md"
+for f in $MINE; do mkdir -p "$P/$(dirname "$f")"; echo "mine: $f" > "$P/$f"; done
+fresh "$P" || fail "install failed into existing folders"
+BAD=""; for f in $MINE; do [ "$(cat "$P/$f")" = "mine: $f" ] || BAD="$BAD $f"; done
+[ -z "$BAD" ] && pass "the project's own files stay" || fail "install changed:$BAD"
+count() { find "$1" -mindepth 1 -maxdepth 1 $2 ! -name '_*' ! -name mine ! -name 'mine.*' | wc -l | tr -d ' '; }
+[ "$(count "$P/.claude/skills" "-type d")" = "$(count "$KIT_ROOT/.claude/skills" "-type d")" ] && pass "every other skill is installed" || fail "only $(count "$P/.claude/skills" "-type d") skills installed"
+for d in .claude/hooks .claude/hooks/lib .claude/agents agent_docs; do
+  [ "$(count "$P/$d" "-type f")" = "$(count "$KIT_ROOT/$d" "-type f")" ] && pass "$d is complete" || fail "$d: $(count "$P/$d" "-type f") of $(count "$KIT_ROOT/$d" "-type f") files"
+done
+assert_file "$P/scripts/doctor.sh"
+assert_file "$P/tasks/todo.md"
+[ "$(ls -A "$P/.claude/skills/debug")" = "SKILL.md" ] && pass "nothing is mixed into a skill with the same name" || fail "kit files landed in the project's own debug skill"
+BAD=""; for f in .claude/skills/debug/ .claude/agents/planner.md scripts/validate.sh; do grep -qF -- "- $f" "$P/.install.log" || BAD="$BAD $f"; done
+[ -z "$BAD" ] && pass "names that were taken are listed" || fail "install doesn't list:$BAD"
+snap "$P" > "$XTMP/partial.before"
+kit_yes "$P" .rerun.log || fail "a re-run failed"
+snap "$P" | cmp -s - "$XTMP/partial.before" && pass "a re-run changes nothing" || fail "a re-run changed: $(snap "$P" | diff - "$XTMP/partial.before" | head -3 | tr '\n' ' ')"
+mkdir -p "$XTMP/linkdir/.claude" "$XTMP/shared-skills" && ln -s "$XTMP/shared-skills" "$XTMP/linkdir/.claude/skills"
+fresh "$XTMP/linkdir"
+[ -z "$(ls -A "$XTMP/shared-skills")" ] && pass "nothing is installed through a linked folder" || fail "install wrote through .claude/skills"
+
+echo "== next to playbook-kit, in both orders =="
+# Playbook adds only playbook/, .claude/rules/ and its own playbook-* skills.
+playbook() { mkdir -p "$1/.claude/skills/playbook-process" "$1/playbook/process"; echo pb | tee "$1/playbook/process/commits.md" > "$1/.claude/skills/playbook-process/SKILL.md"; }
+playbook "$XTMP/pb-first"; fresh "$XTMP/pb-first"
+fresh "$XTMP/pb-last"; playbook "$XTMP/pb-last"
+for P in "$XTMP/pb-first" "$XTMP/pb-last"; do rm -f "$P/.install.log" "$P/.kit-manifest"; done
+[ "$(cd "$XTMP/pb-first" && snap .)" = "$(cd "$XTMP/pb-last" && snap .)" ] && pass "both orders give the same files" \
+  || fail "the order matters: $(diff <(cd "$XTMP/pb-first" && snap .) <(cd "$XTMP/pb-last" && snap .) | head -4 | tr '\n' ' ')"
 
 echo "== a project with only its own CLAUDE.md: uninstall touches nothing =="
 P="$XTMP/no-kit"; mkdir -p "$P"; echo 'my rules' > "$P/CLAUDE.md"

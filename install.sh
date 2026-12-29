@@ -635,6 +635,63 @@ seed_dir() {
   return 0
 }
 
+# seed_missing <src> <rel> — on a plain install into a folder that already exists:
+# add the kit's file if nothing is there; otherwise leave what is, and note it in
+# OWN_PATHS if it isn't the kit's.
+OWN_PATHS=()
+SEEDED=0
+seed_missing() {
+  local src="$1" rel="$2" dest="$DEST/$2"
+  if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+    mkdir -p "$(dirname "$dest")"
+    cp "$src" "$dest"
+    baseline_record "$src" "$rel"
+    manifest_add "$rel"
+    SEEDED=$((SEEDED + 1))
+  elif [ -f "$dest" ] && [ "$(file_hash "$src" 2>/dev/null)" = "$(file_hash "$dest" 2>/dev/null)" ]; then
+    baseline_record "$src" "$rel"
+    manifest_add "$rel"
+  elif [ -n "$(baseline_lookup "$rel")" ]; then
+    manifest_add "$rel"  # the kit's, edited or from another version: --upgrade handles it
+  else
+    OWN_PATHS+=("$rel")
+  fi
+}
+
+# seed_missing_skill <src_dir> <rel_dir> — the same, for a skill folder as a whole:
+# mixing the kit's files into someone else's skill of that name would break it.
+seed_missing_skill() {
+  local src_dir="${1%/}" rel_dir="$2" f
+  if [ -e "$DEST/$rel_dir" ] || [ -L "$DEST/$rel_dir" ]; then
+    if cmp -s "$src_dir/SKILL.md" "$DEST/$rel_dir/SKILL.md" || [ -n "$(baseline_lookup "$rel_dir/SKILL.md")" ]; then
+      manifest_add "$rel_dir"
+    else
+      OWN_PATHS+=("$rel_dir/")
+    fi
+    return 0
+  fi
+  while IFS= read -r f; do
+    mkdir -p "$(dirname "$DEST/$rel_dir/${f#"$src_dir"/}")"
+    cp "$f" "$DEST/$rel_dir/${f#"$src_dir"/}"
+  done < <(find "$src_dir" -type f ! -name .DS_Store)
+  baseline_record_tree "$src_dir" "$rel_dir"
+  manifest_add "$rel_dir"
+  SEEDED=$((SEEDED + 1))
+}
+
+# seeded <label> <unit> — report what seed_missing added to an existing folder.
+seeded() {
+  if [ "$SEEDED" -gt 0 ]; then ok "Added $SEEDED $2 to $1/"; else info "Kept $1/ (nothing missing)"; fi
+  SEEDED=0
+}
+
+# linked <rel> — an existing folder that is a symlink: what's behind it may be
+# shared, so a plain install adds nothing there.
+linked() {
+  [ -L "$DEST/$1" ] || return 1
+  warn "Skipped $1/ (a symlink)"
+}
+
 # --- Upgrade helpers ---
 
 # hash_tool — the sha256 tool file_hash uses; empty when there's none.
@@ -1428,13 +1485,11 @@ if [ "$PROFILE" != "minimal" ]; then
     baseline_record_tree "$CLONE_DIR/agent_docs" "agent_docs"
   elif [ "$UPGRADE" = true ]; then
     upgrade_dir "$CLONE_DIR/agent_docs" "$DEST/agent_docs" "*.md" "agent_docs"
-  else
-    warn "Skipped agent_docs/ (already exists)"
-    for f in "$DEST/agent_docs/"*.md; do
-      [ -f "$f" ] || continue
-      local_name=$(basename "$f")
-      is_project_overlay "$local_name" || manifest_add "agent_docs/$local_name"
+  elif ! linked agent_docs; then
+    for f in "$CLONE_DIR/agent_docs/"*.md; do
+      [ -f "$f" ] && seed_missing "$f" "agent_docs/$(basename "$f")"
     done
+    seeded agent_docs docs
   fi
 
   # REVIEW.md — what the reviewers (Claude Code's /code-review and Code Review,
@@ -1477,16 +1532,11 @@ if [ "$PROFILE" != "minimal" ]; then
     fi
   elif [ "$UPGRADE" = true ]; then
     seed_dir "$CLONE_DIR/scaffold/tasks" "$DEST/tasks" "*.md" "tasks"
-  else
-    warn "Skipped tasks/ (already exists)"
-    for f in "$DEST/tasks/"*.md; do
-      [ -f "$f" ] && manifest_add "tasks/$(basename "$f")"
+  elif ! linked tasks; then
+    for f in "$CLONE_DIR/scaffold/tasks/"*.md "$CLONE_DIR/scaffold/tasks/lessons/"*.md; do
+      [ -f "$f" ] && seed_missing "$f" "tasks/${f#"$CLONE_DIR/scaffold/tasks/"}"
     done
-    if [ -d "$DEST/tasks/lessons" ]; then
-      for f in "$DEST/tasks/lessons/"*.md; do
-        [ -f "$f" ] && manifest_add "tasks/lessons/$(basename "$f")"
-      done
-    fi
+    seeded tasks files
   fi
 
   # tasks/lessons/ — per-file lessons directory (independent of tasks/ creation
@@ -1544,12 +1594,11 @@ if [ "$PROFILE" != "minimal" ]; then
       upgrade_file "$CLONE_DIR/scripts/$kit_script" "scripts/$kit_script"
     done
     chmod +x "$DEST/scripts/"*.sh 2>/dev/null || true  # a broken link among them fails chmod
-  else
-    warn "Skipped scripts/ (already exists)"
-    # Record only the kit's scripts — the project's own scripts/ isn't kit-managed.
+  elif ! linked scripts; then
     for kit_script in $(user_script_names); do
-      [ -f "$DEST/scripts/$kit_script" ] && manifest_add "scripts/$kit_script"
+      [ -f "$CLONE_DIR/scripts/$kit_script" ] && seed_missing "$CLONE_DIR/scripts/$kit_script" "scripts/$kit_script"
     done
+    seeded scripts scripts
   fi
 
   # Earlier installs also copied the kit-maintainer scripts. Report any still
@@ -1609,11 +1658,11 @@ elif [ "$UPGRADE" = true ]; then
     manifest_add ".claude/hooks/lib"
   fi
   chmod +x "$DEST/.claude/hooks/"*.sh 2>/dev/null || true  # a broken link among them fails chmod
-else
-  warn "Skipped .claude/hooks/ (already exists)"
-  for f in "$DEST/.claude/hooks/"*.sh; do
-    [ -f "$f" ] && manifest_add ".claude/hooks/$(basename "$f")"
+elif ! linked .claude/hooks; then
+  for f in "$CLONE_DIR/.claude/hooks/"*.sh "$CLONE_DIR/.claude/hooks/lib/"*.sh; do
+    [ -f "$f" ] && seed_missing "$f" "${f#"$CLONE_DIR/"}"
   done
+  seeded .claude/hooks hooks
 fi
 
 # Create project hooks overlay directory
@@ -1639,11 +1688,11 @@ if [ "$PROFILE" != "minimal" ]; then
     ok "Created .claude/agents/ ($AGENT_COUNT agents)"
   elif [ "$UPGRADE" = true ]; then
     upgrade_dir "$CLONE_DIR/.claude/agents" "$DEST/.claude/agents" "*.md" ".claude/agents"
-  else
-    warn "Skipped .claude/agents/ (already exists)"
-    for f in "$DEST/.claude/agents/"*.md; do
-      [ -f "$f" ] && manifest_add ".claude/agents/$(basename "$f")"
+  elif ! linked .claude/agents; then
+    for f in "$CLONE_DIR/.claude/agents/"*.md; do
+      [ -f "$f" ] && seed_missing "$f" ".claude/agents/$(basename "$f")"
     done
+    seeded .claude/agents agents
   fi
 
   # Copy skills
@@ -1681,13 +1730,13 @@ if [ "$PROFILE" != "minimal" ]; then
     done
     # Claude Code doesn't load a project skill named like its built-in /ship.
     remove_renamed_skill ship open-pr
-  else
-    warn "Skipped .claude/skills/ (already exists)"
-    for skill_dir in "$DEST/.claude/skills/"*/; do
+  elif ! linked .claude/skills; then
+    for skill_dir in "$CLONE_DIR/.claude/skills/"*/; do
       [ -d "$skill_dir" ] || continue
       case "$(basename "$skill_dir")" in _*) continue ;; esac
-      manifest_add ".claude/skills/$(basename "$skill_dir")"
+      seed_missing_skill "$skill_dir" ".claude/skills/$(basename "$skill_dir")"
     done
+    seeded .claude/skills skills
   fi
 
   # Community extensions slot — kit creates the directory + README only.
@@ -1731,7 +1780,7 @@ if [ ! -f "$DEST/.claude/settings.json" ]; then
 elif [ "$UPGRADE" = true ]; then
   warn "Kept .claude/settings.json (not auto-merged — review new hooks manually)"
 else
-  warn "Skipped .claude/settings.json (already exists)"
+  warn "Kept your .claude/settings.json — the kit's hooks run only once they are registered there; install.sh --diff lists the missing ones"
 fi
 
 # Copy the MCP allowlist template (mcp-gate.sh is inert until the real file exists)
@@ -1866,6 +1915,12 @@ if [ "$HTML" = true ] && [ "$PROFILE" != "minimal" ]; then
       fi
     done
   fi
+fi
+
+if [ "${#OWN_PATHS[@]}" -gt 0 ]; then
+  echo ""
+  warn "Already here under a name the kit uses, so the kit's version was not installed:"
+  for f in "${OWN_PATHS[@]}"; do echo "       - $f"; done
 fi
 
 # Write manifest + baseline (the baseline is a kit file too — uninstall removes it)

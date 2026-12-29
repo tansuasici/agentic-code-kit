@@ -110,8 +110,8 @@ echo "mine" > "$STMP/agent_docs/mine.md"
   && pass "uninstall removes the kit and keeps your file" || fail "uninstall --force"
 ( cd "$STMP" && bash "$CLI" init --skills-only >/dev/null 2>&1 && bash "$CLI" uninstall --skills-only --dry-run >/dev/null 2>&1 ) && [ -d "$STMP/.agents/skills" ] \
   && pass "uninstall --skills-only --dry-run removes nothing" || fail "uninstall --skills-only --dry-run"
-( cd "$STMP" && bash "$CLI" uninstall --skills-only >/dev/null 2>&1 ) && [ ! -e "$STMP/.agents/kits/code-kit" ] && [ ! -e "$STMP/.agents/skills/debug" ] \
-  && pass "uninstall --skills-only removes the skills" || fail "uninstall --skills-only"
+( cd "$STMP" && bash "$CLI" uninstall --skills-only --force >/dev/null 2>&1 ) && [ ! -e "$STMP/.agents/kits/code-kit" ] && [ ! -e "$STMP/.agents/skills/debug" ] \
+  && pass "uninstall --skills-only removes the skills, --force accepted" || fail "uninstall --skills-only"
 
 # --- names people type or have installed -------------------------------------
 echo "== names =="

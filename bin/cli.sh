@@ -42,7 +42,7 @@ Init options:
 Uninstall options:
   --dry-run              Show what would be removed
   --force                Remove without asking
-  --skills-only          Remove the --skills-only install (.agents/); goes only with --dry-run
+  --skills-only          Remove the --skills-only install (.agents/); goes only with --dry-run (it never asks)
   --keep-tasks, --keep-project, --keep-wiki, --keep-artifacts
 
 Examples:
@@ -72,7 +72,12 @@ case "$CMD" in
       if [ "$arg" = --skills-only ]; then ONLY_SKILLS=true; else ARGS+=("$arg"); fi
     done
     if [ "$ONLY_SKILLS" = true ]; then
-      bash "$KIT_ROOT/install.sh" --local "$KIT_ROOT" --skills-only --uninstall ${ARGS[@]+"${ARGS[@]}"}
+      SKILL_ARGS=()
+      for arg in ${ARGS[@]+"${ARGS[@]}"}; do
+        # It never asks, so there is nothing to force.
+        case "$arg" in --force|-f) ;; *) SKILL_ARGS+=("$arg") ;; esac
+      done
+      bash "$KIT_ROOT/install.sh" --local "$KIT_ROOT" --skills-only --uninstall ${SKILL_ARGS[@]+"${SKILL_ARGS[@]}"}
     else
       bash "$KIT_ROOT/uninstall.sh" ${ARGS[@]+"${ARGS[@]}"}
     fi

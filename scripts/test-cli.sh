@@ -3,7 +3,7 @@
 # test-cli.sh — smoke test for bin/cli.sh, the npx entry point.
 #
 # test-install.sh exercises install.sh directly; this drives the CLI wrapper the
-# way `npx @tansuasici/claude-code-kit <cmd>` does, so every subcommand
+# way `npx @tansuasici/agentic-code-kit <cmd>` does, so every subcommand
 # (init, doctor, skills, convert, generate agents-md, --version) runs at least
 # once and a broken subcommand fails the suite. CI runs it on ubuntu + macOS.
 #
@@ -100,6 +100,35 @@ fi
 grep -q skill-extract-reminder.sh "$STMP/.claude/settings.json" 2>/dev/null \
   && pass "strict flag reached install.sh (strict-only hook present)" \
   || fail "strict flag not honored via CLI"
+
+# --- uninstall, full and --skills-only --------------------------------------
+echo "== uninstall =="
+echo "mine" > "$STMP/agent_docs/mine.md"
+( cd "$STMP" && bash "$CLI" uninstall --dry-run >/dev/null 2>&1 ) && [ -f "$STMP/CLAUDE.md" ] \
+  && pass "uninstall --dry-run removes nothing" || fail "uninstall --dry-run"
+( cd "$STMP" && bash "$CLI" uninstall --force >/dev/null 2>&1 ) && [ ! -e "$STMP/CLAUDE.md" ] && [ ! -e "$STMP/.kit-baseline" ] && [ -f "$STMP/agent_docs/mine.md" ] \
+  && pass "uninstall removes the kit and keeps your file" || fail "uninstall --force"
+( cd "$STMP" && bash "$CLI" init --skills-only >/dev/null 2>&1 && bash "$CLI" uninstall --skills-only --dry-run >/dev/null 2>&1 ) && [ -d "$STMP/.agents/skills" ] \
+  && pass "uninstall --skills-only --dry-run removes nothing" || fail "uninstall --skills-only --dry-run"
+( cd "$STMP" && bash "$CLI" uninstall --skills-only --force >/dev/null 2>&1 ) && [ ! -e "$STMP/.agents/kits/code-kit" ] && [ ! -e "$STMP/.agents/skills/debug" ] \
+  && pass "uninstall --skills-only removes the skills, --force accepted" || fail "uninstall --skills-only"
+
+# --- names people type or have installed -------------------------------------
+echo "== names =="
+# The unscoped npm name isn't ours: npx would fetch whoever takes it.
+if git -C "$KIT_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  UNSCOPED=$(cd "$KIT_ROOT" && git grep -nE 'npx (--yes |-y )?(agentic|claude)-code-kit' -- ':!CHANGELOG.md' ':!tasks' ':!scripts/test-cli.sh')
+  [ -z "$UNSCOPED" ] && pass "every npx command has the @tansuasici/ scope" || fail "unscoped npx: $UNSCOPED"
+fi
+python3 - "$KIT_ROOT" <<'PY' && pass "package commands and the plugin rename are in place" || fail "package.json bin or marketplace.json renames"
+import json, os, sys
+root = sys.argv[1]
+binaries = json.load(open(os.path.join(root, "package.json")))["bin"]
+market = json.load(open(os.path.join(root, ".claude-plugin/marketplace.json")))
+assert set(binaries) == {"cck", "agentic-code-kit"} and all(os.path.isfile(os.path.join(root, b)) for b in binaries.values())
+# Installs from before the rename follow this map; without it they stop loading.
+assert market["renames"]["claude-code-kit"] in [p["name"] for p in market["plugins"]]
+PY
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then

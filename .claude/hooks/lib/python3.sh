@@ -38,7 +38,9 @@ python3_usable() {
         _CCK_PYTHON3_USABLE=1
       elif python3 -c 'import fcntl, hashlib, json, tempfile' >/dev/null 2>&1; then
         _CCK_PYTHON3_USABLE=1
-        { printf '%s\n' "$py" >"$cache"; } 2>/dev/null || true
+        # In a subshell: on a full disk bash 3.2 keeps the unwritten text and puts
+        # it in front of the next output, here a list of project roots.
+        (printf '%s\n' "$py") 2>/dev/null >"$cache" || true
       fi
     fi
   fi

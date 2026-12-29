@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Claude Code Kit" width="160">
+  <img src="assets/logo.png" alt="Agentic Code Kit" width="160">
 </p>
 
-<h1 align="center">Claude Code Kit</h1>
+<h1 align="center">Agentic Code Kit</h1>
 
-<p align="center">Drop-in starter templates that make Claude Code behave like a disciplined staff engineer instead of an eager intern.</p>
+<p align="center">Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.</p>
 
 ## The Problem
 
-Out of the box, Claude Code is powerful but undisciplined. It will:
+Out of the box, an AI coding agent is powerful but undisciplined. It will:
 - Start coding before understanding the codebase
 - Make sweeping changes across files you didn't ask it to touch
 - Skip verification steps and ship broken code
@@ -24,23 +24,27 @@ This kit provides a `CLAUDE.md` instruction set and supporting templates that en
 ## Quick Start
 
 ```bash
-npx @tansuasici/claude-code-kit init
+npx @tansuasici/agentic-code-kit init
 ```
+
+The default install is for Claude Code. For other agents, add `--skills-only`.
 
 Or with curl:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash
 ```
+
+In a project that has the kit from when it was called Claude Code Kit, `npx @tansuasici/agentic-code-kit init --upgrade` moves it over; your files stay.
 
 Or as a [Claude Code plugin](https://code.claude.com/docs/en/plugins):
 
 ```text
-/plugin marketplace add tansuasici/claude-plugins
+/plugin marketplace add tansuasici/agentic-plugins
 /plugin install code-kit@tansuasici
 ```
 
-> Installed it the old way, from the `tansuasici/claude-code-kit` marketplace? That install keeps working and keeps updating — nothing breaks. To move to the shared marketplace, uninstall the old `claude-code-kit` plugin and run the two lines above; the kit's commands are then under `/code-kit:*`.
+> Installed it from the kit's own marketplace, `claude-code-kit@claude-code-kit`? The kit was called Claude Code Kit then. The plugin is now `agentic-code-kit` there, and Claude Code moves your install to the new name when it updates the marketplace. The first session after that can start without the kit's hooks: run `/reload-plugins` once, or start a new session. If Claude Code reports `Plugin "claude-code-kit" not found` instead, or you want the shared marketplace, run `/plugin uninstall claude-code-kit@claude-code-kit` and then the two lines above. The kit's commands are under `/code-kit:*` either way.
 
 | Path | What you get | When to use |
 |---|---|---|
@@ -68,25 +72,33 @@ Then fill in `CODEBASE_MAP.md` with your project's details, fill in the brackets
 ### Uninstall
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/uninstall.sh | bash
+npx @tansuasici/agentic-code-kit uninstall
 ```
+
+or
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/uninstall.sh | bash
+```
+
+It removes a file only while it is still exactly what the kit wrote. Files you wrote or edited stay, and it lists them. Kits up to v1.33.1 didn't record every file: `npx` recognises the rest by its contents, while `curl` leaves those files and lists them, unless you ran `--upgrade` first. For a `--skills-only` install, add `--skills-only` to the `npx` command. An install from before `.kit-baseline` existed needs one `install.sh --upgrade` first, which writes that record.
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run` | Show what would be removed without deleting |
-| `--keep-tasks` | Preserve `tasks/` directory (lessons, decisions, handoffs) |
-| `--keep-project` | Preserve project overlay files (`CLAUDE.project.md`, `REVIEW.md`, `agent_docs/project/`, etc.) |
+| `--dry-run` | Show what would be removed and what stays, without deleting |
+| `--keep-tasks` | Keep `tasks/` whole, also the files you never edited |
+| `--keep-project` | Keep the project overlay files too (`CLAUDE.project.md`, `REVIEW.md`, `agent_docs/project/`, etc.) |
 | `--force` | Remove without confirmation |
 
 Examples:
 
 ```bash
 # Install with npx
-npx @tansuasici/claude-code-kit init --template nextjs
-npx @tansuasici/claude-code-kit init --profile strict
-npx @tansuasici/claude-code-kit init --wiki
-npx @tansuasici/claude-code-kit init --html
-npx @tansuasici/claude-code-kit init --upgrade
+npx @tansuasici/agentic-code-kit init --template nextjs
+npx @tansuasici/agentic-code-kit init --profile strict
+npx @tansuasici/agentic-code-kit init --wiki
+npx @tansuasici/agentic-code-kit init --html
+npx @tansuasici/agentic-code-kit init --upgrade
 
 # Or with curl
 curl -fsSL .../install.sh | bash -s -- --template nextjs
@@ -96,7 +108,7 @@ curl -fsSL .../install.sh | bash -s -- --diff
 curl -fsSL .../install.sh | bash -s -- --version v1.0.0
 ```
 
-### Next to another Claude kit
+### Next to another kit
 
 The Marketing, Design and Research kits use the same `CLAUDE.md` and the same hook names, so two kits can't share a folder. `install.sh` and `uninstall.sh` stop and change nothing when they find one of those kits in the target folder.
 
@@ -104,7 +116,7 @@ Install this kit into a subfolder instead, and open Claude Code in that subfolde
 
 ```bash
 mkdir -p code && cd code
-curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash
 claude
 ```
 
@@ -112,29 +124,55 @@ Hooks only run from the folder the session opened in. A session opened at the re
 
 A copy of one of those kits from before this check doesn't stop: its `install.sh` or `uninstall.sh` still replaces or deletes this kit's files.
 
+`--skills-only` (next section) is the exception: it has its own folders, so it installs next to any of these kits.
+
+### Skills only, for Codex, Antigravity and other agents
+
+Installs the kit's skills without the rest of the kit, for agents that read `.agents/skills/`. The project doesn't need Claude Code or a full install:
+
+```bash
+npx @tansuasici/agentic-code-kit init --skills-only
+# or
+curl -fsSL https://raw.githubusercontent.com/tansuasici/agentic-code-kit/main/install.sh | bash -s -- --skills-only
+```
+
+It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and agent briefs the skills read) and nothing else: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/` and `tasks/` stay as they are.
+
+| Add | To |
+|-----|----|
+| `--dry-run` | See what would change, without changing it |
+| `--upgrade` | Update the skills to this kit version |
+| `--uninstall` | Remove what this install wrote (same as `npx @tansuasici/agentic-code-kit uninstall --skills-only`) |
+
+`.agents/kits/code-kit/manifest` records a checksum for every file. A file you edited is never overwritten or removed, and a skill folder that is already there under the same name, yours or another kit's, is skipped with a warning.
+
+`retro` is installed as `code-retro`, because the research kit has a skill with that name too. Seven skills are left out because they need Claude Code's hooks or the full install: `capabilities`, `lesson-refresh`, `lesson-resurface`, `mcp-audit`, `note`, `scorecard` and `verification-status`.
+
 ### npx CLI commands
 
 ```bash
-npx @tansuasici/claude-code-kit init              # Install kit
-npx @tansuasici/claude-code-kit doctor            # Check installation health
-npx @tansuasici/claude-code-kit skills            # List available /skill commands
-npx @tansuasici/claude-code-kit convert all       # Export to Cursor/Windsurf/Aider/AGENTS.md + .agents/skills
-npx @tansuasici/claude-code-kit convert codex     # Codex: AGENTS.md rules + .agents/skills
-npx @tansuasici/claude-code-kit generate agents-md  # Generate AGENTS.md only
-npx @tansuasici/claude-code-kit --version         # Show version
+npx @tansuasici/agentic-code-kit init              # Install kit
+npx @tansuasici/agentic-code-kit init --skills-only  # Only the skills, in .agents/ (Codex, Antigravity, ...)
+npx @tansuasici/agentic-code-kit uninstall         # Remove the kit; your files stay (--skills-only for .agents/)
+npx @tansuasici/agentic-code-kit doctor            # Check installation health
+npx @tansuasici/agentic-code-kit skills            # List available /skill commands
+npx @tansuasici/agentic-code-kit convert all       # Export to Cursor/Windsurf/Aider/AGENTS.md + .agents/skills
+npx @tansuasici/agentic-code-kit convert codex     # Codex: AGENTS.md rules + .agents/skills
+npx @tansuasici/agentic-code-kit generate agents-md  # Generate AGENTS.md only
+npx @tansuasici/agentic-code-kit --version         # Show version
 ```
 
 <details>
 <summary>Manual install</summary>
 
 ```bash
-git clone --depth 1 https://github.com/tansuasici/claude-code-kit.git /tmp/cck
+git clone --depth 1 https://github.com/tansuasici/agentic-code-kit.git /tmp/cck
 cp /tmp/cck/CLAUDE.md /tmp/cck/CLAUDE.project.md /tmp/cck/scaffold/CODEBASE_MAP.md /tmp/cck/scaffold/REVIEW.md .
 cp -r /tmp/cck/agent_docs /tmp/cck/scaffold/tasks /tmp/cck/scripts /tmp/cck/.claude .
 rm -rf /tmp/cck
 ```
 
-Copy from `scaffold/`, not the repo root: the kit dogfoods itself, so its own `CODEBASE_MAP.md` describes ClaudeCodeKit and its own `tasks/` holds this project's board, ADRs and lessons.
+Copy from `scaffold/`, not the repo root: the kit dogfoods itself, so its own `CODEBASE_MAP.md` describes Agentic Code Kit and its own `tasks/` holds this project's board, ADRs and lessons.
 
 </details>
 
@@ -157,7 +195,7 @@ Copy from `scaffold/`, not the repo root: the kit dogfoods itself, so its own `C
 ```text
 You: "Add a search feature to the users page"
 
-Claude: *immediately starts coding*
+Agent: *immediately starts coding*
   - Installs 3 new packages without asking
   - Refactors the entire users module "while it's here"
   - Breaks the build because it didn't typecheck
@@ -173,7 +211,7 @@ Claude: *immediately starts coding*
 ```text
 You: "Add a search feature to the users page"
 
-Claude: "Let me restate: add search functionality to the users page.
+Agent: "Let me restate: add search functionality to the users page.
 I've read CODEBASE_MAP.md — the users page is at app/(dashboard)/users/page.tsx,
 data comes from src/services/user.service.ts.
 
@@ -193,7 +231,7 @@ This touches 3+ files, so here's my plan:"
 
 You: "Yes"
 
-Claude: *implements, then runs:*
+Agent: *implements, then runs:*
   1. tsc --noEmit ✓
   2. eslint ✓
   3. npm test ✓
@@ -243,7 +281,7 @@ Hooks are shell scripts that run automatically — unlike CLAUDE.md rules (advis
 | `session-end` | SessionEnd | Writes a session audit line + scorecard inputs |
 | `journal-fold` | SessionEnd | Folds `/note` journal findings into the session handoff |
 | `next-red-test` | SessionEnd | Names the still-red test, and the command that re-runs it, in the session handoff — silent when the bar is green |
-| `task-complete-notify` | Stop | Desktop notification + sound when Claude finishes |
+| `task-complete-notify` | Stop | Desktop notification + sound when the agent finishes |
 
 **Opt-in — not enabled by default:**
 
@@ -261,7 +299,7 @@ See `agent_docs/hooks.md` for how to enable the opt-in hooks and write your own.
 
 ### KitBench — hooks are tested
 
-The hooks above aren't documentation, they're a contract. The kit ships [`bench/`](bench/README.md): a reproducible eval harness with 205 scenarios covering every blocking hook plus regression tests for past bugs (composer.lock slip-through, `EXIT_CODE=$?` after `|| true`, `.github/workflows/ci.yml` basename-with-slash miss, word-boundary regex rejecting "authentication", stale quality-gate verdict blocking a fresh session). Run it any time with `./scripts/run-bench.sh`; CI runs it on every PR.
+The hooks above aren't documentation, they're a contract. The kit ships [`bench/`](bench/README.md): a reproducible eval harness with 209 scenarios covering every blocking hook plus regression tests for past bugs (composer.lock slip-through, `EXIT_CODE=$?` after `|| true`, `.github/workflows/ci.yml` basename-with-slash miss, word-boundary regex rejecting "authentication", stale quality-gate verdict blocking a fresh session). Run it any time with `./scripts/run-bench.sh`; CI runs it on every PR.
 
 ```text
 KitBench
@@ -271,7 +309,7 @@ KitBench
   s03-protect-changes-blocks-package-json           PASS
   ...                                               PASS
 ========================================
-  205/205 PASS  0 FAIL
+  209/209 PASS  0 FAIL
 ```
 
 ## Auto Mode
@@ -376,7 +414,7 @@ Installed into your project's `scripts/`:
 | `./scripts/validate.sh` | Checks `CODEBASE_MAP.md` for unfilled placeholders |
 | `./scripts/statusline.sh` | Terminal status line showing model, branch, context %, cost |
 | `./scripts/convert.sh` | Exports the kit to Cursor, Windsurf, Aider, AGENTS.md, and `.agents/skills` (Codex/Zed/Amp); `convert.sh codex` bundles AGENTS.md + skills; `convert.sh import` pulls other tools' rules in for review |
-| `./scripts/gen-agents-md.sh` | Generates cross-tool AGENTS.md from project sources |
+| `./scripts/gen-agents-md.sh` | Generates cross-tool AGENTS.md from project sources. Stops if the project has an AGENTS.md the kit didn't generate; `--force` replaces it |
 | `./scripts/validate-skills.sh` | Validates skill directory structure |
 | `./scripts/migrate-lessons.sh` | One-time migration from legacy `tasks/lessons.md` to per-file `tasks/lessons/` structure |
 | `./scripts/lesson-resurface.sh` | Backs `/lesson-resurface` — returns dormant-lesson pointers matched by topic |
@@ -403,25 +441,25 @@ sonnet-4.5 | feat/search | ████████░░ 78% | $1.24
 
 **AGENTS.md Export** — Generate a cross-tool [AGENTS.md](https://agents.md/) file from your project configuration. Compatible with GitHub Copilot, OpenAI Codex, Cursor, Google Jules, and Aider. Source of truth remains `CLAUDE.md` — AGENTS.md is a one-way derived output.
 
-**Cross-tool Skills Export** — `convert.sh skills` mirrors the kit's skills into `.agents/skills/<name>/SKILL.md`, the shared Agent Skills location that **Codex, Zed, and Amp** all read (the Claude-only `user-invocable` key is stripped). `convert.sh codex` exports the discipline (as AGENTS.md rules) plus those skills in one step.
+**Cross-tool Skills Export** — `convert.sh skills` mirrors the kit's skills into `.agents/skills/<name>/SKILL.md`, the shared Agent Skills location that **Codex, Zed, and Amp** all read (the Claude-only `user-invocable` key is stripped). A folder there that the script didn't create is left alone, with a warning. The skills keep pointing at the full install's files; for a project without one, use `--skills-only`. `convert.sh codex` exports the discipline (as AGENTS.md rules) plus those skills in one step.
 
-**One-time Rules Import** — adopting the kit on a project that already has Cursor/Windsurf/Copilot/Aider/AGENTS.md rules? `convert.sh import` collects them into `tasks/imported-rules.md` (frontmatter stripped, the kit's own generated exports skipped) for you to review and curate into `CLAUDE.project.md`. It never auto-edits your overlay. The kit's deterministic **hooks do not port** to Codex — its repo-local hooks are unreliable ([openai/codex#17532](https://github.com/openai/codex/issues/17532)) and the kit's hooks parse Claude Code's hook-JSON schema — so the discipline reaches Codex as rules, but the automatic enforcement stays Claude-Code-only.
+**One-time Rules Import** — adopting the kit on a project that already has Cursor/Windsurf/Copilot/Aider/AGENTS.md rules? `convert.sh import` collects them into `tasks/imported-rules.md` (frontmatter stripped, the kit's own generated exports skipped) for you to review and curate into `CLAUDE.project.md`. It never auto-edits your overlay. The kit's **hooks are not exported** to Codex. Codex has [hooks of its own](https://learn.chatgpt.com/docs/hooks), which run in trusted projects once you have reviewed each one, but the kit's are written for Claude Code's payload and `.claude/` layout. So the discipline reaches Codex as rules, and the automatic enforcement stays in Claude Code.
 
 **Test-First** — "Done" means the tests are green, not that the agent stopped typing. `test-first` flags a source file edited with no test behind it. Declare `test-file` in `.claude/commands.json` (with a `{file}` placeholder) and `test-run` runs that one test after each edit, keeping its red→green history — a test whose first run was already green is called out, because nobody ever watched it fail. Two doors read that history: Stop (`test-first-gate`) and `git commit` (`commit-gate` — a check-in never carries a known-red bar). And when a session does end on red — the deliberate failing test left as tomorrow's starting point — `next-red-test` writes that test and the command that re-runs it into the handoff. Advisory by default; `--profile strict` turns both doors into blocks, and `SKIP_TEST_FIRST=1` is the escape for a refactor or a spike.
 
 **Tiered Session Boot** — Context loads in 3 tiers to minimize token overhead: Tier 1 (always: project map + overlay), Tier 2 (if continuing: handoff + todo), Tier 3 (on demand: lessons top rules, decisions). Reduces startup token cost ~40-50%.
 
-**npx Distribution** — Install and manage the kit with `npx @tansuasici/claude-code-kit init`. Supports init, upgrade, doctor, convert, and generate commands.
+**npx Distribution** — Install and manage the kit with `npx @tansuasici/agentic-code-kit init`. Supports init, upgrade, doctor, convert, and generate commands.
 
-**Session Handoff** — Long sessions lose context. Before ending, Claude generates `tasks/handoff-[date].md`. The next session reads it and resumes where you left off.
+**Session Handoff** — Long sessions lose context. Before ending, the agent writes `tasks/handoff-[date].md`. The next session reads it and resumes where you left off.
 
-**Skill Extraction** — Claude discovers non-obvious things during sessions (framework quirks, workarounds, config gotchas). The skill system captures these as `.claude/skills/<name>/SKILL.md` files that load automatically via semantic matching. Run `/skill-extractor` to review.
+**Skill Extraction** — The agent discovers non-obvious things during sessions (framework quirks, workarounds, config gotchas). The skill system captures these as `.claude/skills/<name>/SKILL.md` files that load automatically via semantic matching. Run `/skill-extractor` to review.
 
-**Architecture Decision Records** — When Claude presents options and you pick one, the reasoning gets recorded in `tasks/decisions.md` as ADRs with context, options, and consequences.
+**Architecture Decision Records** — When the agent presents options and you pick one, the reasoning gets recorded in `tasks/decisions.md` as ADRs with context, options, and consequences.
 
 **DESIGN.md** — Optional design system template for UI projects. Captures colors, typography, spacing, component styles in a format agents read natively. The `/design-review` skill checks implementation against it.
 
-**Knowledge Wiki** — Optional knowledge wiki module (install with `--wiki`). Based on Andrej Karpathy's LLM Wiki pattern: Claude incrementally builds and maintains a persistent, interlinked wiki from raw sources. Three operations: `/wiki-ingest` processes new sources into the wiki, `/wiki-lint` health-checks for contradictions and orphans, `/wiki-briefing` gives you a daily summary. The wiki compounds — every source you add makes it smarter.
+**Knowledge Wiki** — Optional knowledge wiki module (install with `--wiki`). Based on Andrej Karpathy's LLM Wiki pattern: the agent incrementally builds and maintains a persistent, interlinked wiki from raw sources. Three operations: `/wiki-ingest` processes new sources into the wiki, `/wiki-lint` health-checks for contradictions and orphans, `/wiki-briefing` gives you a daily summary. The wiki compounds — every source you add makes it smarter.
 
 **HTML Artifacts** — Optional module (install with `--html`). Based on the Claude Code team's pattern of preferring HTML output over markdown for specs, plans, PR writeups, reports, and design prototypes — richer information (SVG, tables, code, interactions), easier to share (upload + link), and easier to read for anyone outside your terminal. The kit ships `ARTIFACTS.md` (conventions) and a `design-system.html` reference so every generated artifact stays on-brand. Deliberately ships *without* a `/html` skill — the original recommendation is to just prompt for HTML, not to over-structure it.
 
@@ -437,7 +475,7 @@ sonnet-4.5 | feat/search | ████████░░ 78% | $1.24
 <summary>Full directory structure</summary>
 
 ```text
-claude-code-kit/
+agentic-code-kit/
   CLAUDE.md                        # Core agent instructions (kit-managed)
   CLAUDE.project.md                # Project-specific overlay (yours, never overwritten)
   CODEBASE_MAP.md                  # Project mapping template
@@ -447,7 +485,7 @@ claude-code-kit/
   install.sh                       # One-line setup script
   uninstall.sh                     # Clean removal script
   bin/
-    claude-code-kit.js             # Node.js entry point for npx
+    agentic-code-kit.js            # Node.js entry point for npx
     cli.sh                         # Shell CLI implementation
   agent_docs/                      # Agent behavior guides
     workflow.md                    #   Planning templates & task lifecycle
@@ -473,7 +511,7 @@ claude-code-kit/
   # --- Optional: Knowledge Wiki (--wiki) ---
   WIKI.md                          # Wiki schema & conventions
   raw-sources/                     # Immutable source documents (yours)
-  wiki/                            # Claude-maintained knowledge base
+  wiki/                            # Agent-maintained knowledge base
     index.md, log.md               # Navigation & activity log
     summaries/, entities/, concepts/ # Wiki page directories
   # --- Optional: HTML Artifacts (--html) ---
@@ -548,16 +586,16 @@ The kit separates **kit-managed files** (updated by `--upgrade`) from **project-
 
 Project rules in `CLAUDE.project.md` override kit defaults. Add project-specific docs (offline-first patterns, SignalR conventions, etc.) to `agent_docs/project/` and project-specific hooks to `.claude/hooks/project/`.
 
-The `.kit-manifest` file tracks which files are kit-managed, so upgrades know what to update and what to skip. `.kit-baseline` records the hash of what the kit last installed at each path: `--upgrade` updates a file you haven't touched, keeps one you edited, and when the kit also changed it writes the new version as `<file>.kit-new` for you to merge. Installs from before `.kit-baseline` existed can't tell an edit from an older kit file, so their first upgrade replaces changed files and keeps the previous copies in `.kit-backup/<timestamp>/`. A file at a kit path that `.kit-baseline` doesn't list takes the same route: an older install, a module added since and a file of your own can't be told apart, so the kit's version lands and your copy goes to `.kit-backup/<timestamp>/`, named in the log. `CLAUDE.md` stays on the template it came from — the one `.kit-baseline` records, else the one its first line names, and only when it carries the kit's own sections. A `CLAUDE.md` of your own (one written by `/init`, say) is left alone and reported; so is one whose template can't be told. Pass `--template` to replace it with a stack template.
+The `.kit-manifest` file tracks which files are kit-managed, so upgrades know what to update and what to skip. `.kit-baseline` records the hash of what the kit last installed at each path: `--upgrade` updates a file you haven't touched, keeps one you edited, and when the kit also changed it writes the new version as `<file>.kit-new` for you to merge. A file at a kit path that `.kit-baseline` doesn't list is updated only if it is exactly what an earlier kit version shipped there (`scripts/lib/shipped-hashes.txt` in the kit knows them). Anything else is yours: it stays as it is, and the kit's version lands beside it as `<file>.kit-new`. `CLAUDE.md` stays on the template it came from — the one `.kit-baseline` records, else the one its first line names, and only when it carries the kit's own sections. A `CLAUDE.md` of your own (one written by `/init`, say) is left alone and reported; so is one whose template can't be told. Pass `--template` to get a stack template beside it as `CLAUDE.md.kit-new`.
 
 ## Customization
 
 This kit is a starting point. You should:
 
-1. **Fill in `CODEBASE_MAP.md`** — the more detail, the better Claude performs
+1. **Fill in `CODEBASE_MAP.md`** — the more detail, the better the agent performs
 2. **Customize `CLAUDE.project.md`** — add project-specific rules, constraints, and patterns
 3. **Add project docs** — put stack-specific guides in `agent_docs/project/`
-4. **Track lessons** — `tasks/lessons/` compounds over time (one file per lesson, with YAML frontmatter and a Top Rules index), making Claude smarter per-project
+4. **Track lessons** — `tasks/lessons/` compounds over time (one file per lesson, with YAML frontmatter and a Top Rules index), making the agent smarter per-project
 
 ## Contributing
 
@@ -567,10 +605,10 @@ Before opening a PR, run the same checks CI does. Each npm script is a thin alia
 
 | Command | What it runs |
 |---------|--------------|
-| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another Claude kit) + `test-cli.sh` (npx entry point) |
+| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-guard-hooks.sh` (blocking hooks on a full disk and with very long commands) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another of these kits) + `test-skills-only.sh` (`--skills-only`) + `test-cli.sh` (npx entry point) |
 | `npm run bench` | KitBench only |
 | `npm run test:install` | Install/upgrade/uninstall smoke test only |
-| `npm run test:other-kit` | Refusal next to another Claude kit only |
+| `npm run test:other-kit` | Refusal next to another of these kits only |
 | `npm run check` | All drift/consistency gates: manifest, strict settings, AGENTS.md, skills |
 | `npm run lint:skills` | Skill structure validation |
 | `npm run check:manifest` | `.kit-manifest` is in sync with the tree |
@@ -582,8 +620,10 @@ The kit's own maintenance scripts stay in this repo — `install.sh` doesn't cop
 | Script | What it does |
 |--------|-------------|
 | `./scripts/run-bench.sh` | Runs KitBench — every hook scenario in `bench/scenarios/` (CI runs this on each PR) |
+| `./scripts/test-guard-hooks.sh` | Checks that the blocking hooks still block when no file can be written and when a command is very long (CI runs this on ubuntu + macOS) |
 | `./scripts/test-install.sh` | Smoke-tests install → upgrade → uninstall on a throwaway project (CI runs this on ubuntu + macOS) |
-| `./scripts/test-other-kit.sh` | Checks that `install.sh` and `uninstall.sh` refuse a folder with another Claude kit (CI runs this on ubuntu + macOS) |
+| `./scripts/test-other-kit.sh` | Checks that `install.sh` and `uninstall.sh` refuse a folder with another of these kits (CI runs this on ubuntu + macOS) |
+| `./scripts/test-skills-only.sh` | Checks `--skills-only`: what it writes, broken paths, upgrade, uninstall, name clashes (CI runs this on ubuntu + macOS) |
 | `./scripts/test-cli.sh` | Smoke-tests `bin/cli.sh` subcommands — the npx entry point (CI runs this on ubuntu + macOS) |
 | `./scripts/sync-manifest.sh` | Regenerates `.kit-manifest`; `--check` fails CI when it's stale |
 | `./scripts/gen-strict-settings.sh` | Regenerates `.claude/settings.strict.json` from `settings.json` + the strict delta; `--check` fails CI when it's stale |

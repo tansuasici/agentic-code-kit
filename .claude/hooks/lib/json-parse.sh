@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# json-parse.sh — Shared JSON parsing for Claude Code Kit hooks
+# json-parse.sh — Shared JSON parsing for Agentic Code Kit hooks
 #
 # Usage: source this file after reading INPUT from stdin.
 #
@@ -63,6 +63,26 @@ emit_context() {
   body=$(printf '%s' "$2" | drop_invalid_utf8 | LC_ALL=C tr -d '\000-\010\013\014\016-\037' | LC_ALL=C tr '\t\r' '  ' \
     | LC_ALL=C sed 's/\\/\\\\/g; s/"/\\"/g' | LC_ALL=C awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }')
   printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$1" "$body"
+}
+
+# matches TEXT GREP_ARGS... — whether grep finds a match in TEXT.
+#
+# Two shorter ways let a command through a guard hook. `echo "$TEXT" | grep -q`
+# under pipefail: grep stops at the first match, the writer of a long TEXT dies of
+# SIGPIPE, and the match counts as a miss. grep -q <<<"$TEXT": a here-string needs a
+# temp file, so with a full disk or a read-only sandbox grep never runs. The C
+# locale keeps grep fast on long text and lets no invalid byte stop it.
+matches() {
+  local text="$1"
+  shift
+  (set +o pipefail; printf '%s\n' "$text" 2>/dev/null | LC_ALL=C grep -q "$@")
+}
+
+# pick TEXT GREP_ARGS... — what grep prints for TEXT; nothing when nothing matches.
+pick() {
+  local text="$1"
+  shift
+  printf '%s\n' "$text" | LC_ALL=C grep "$@" || true
 }
 
 parse_json_field() {

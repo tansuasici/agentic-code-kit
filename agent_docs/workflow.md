@@ -340,15 +340,17 @@ Pairs with the `/design-review` skill: that skill produces a structured report a
 
 ## PR / Commit Workflow
 
+If the project has `playbook/process/`, the team's git rules are there and win over this section (`agent_docs/conventions.md → Team Playbook`).
+
 ### Commit Messages
 
 ```text
-<type>: <short description>
+<type>[(scope)][!]: <short description>
 
 <optional body — why, not what>
 ```
 
-Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `ci`, `build`, `style`
+Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `ci`, `build`, `style`, `revert`. A `!` before the colon marks a breaking change.
 
 Good:
 ```text

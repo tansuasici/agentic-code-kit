@@ -17,7 +17,7 @@ Before starting:
 1. Read `CODEBASE_MAP.md` to identify the project's UI stack and component conventions
 2. Read `DESIGN.md` if it exists — it is the source of truth for tokens, colors, typography, spacing
 3. Read `CLAUDE.project.md` if it exists — project-specific UI rules override kit defaults
-4. Read any framework-specific docs in `agent_docs/project/` (e.g., Next.js conventions, design system docs)
+4. Read any framework-specific docs in `agent_docs/project/` (e.g., Next.js conventions, design system docs) and, if it exists, the stack's file in `playbook/conventions/`, which wins over this kit's own text
 
 If a component library is already in use (shadcn, MUI, Chakra, Radix, custom), build on top of it — do not introduce a parallel system.
 

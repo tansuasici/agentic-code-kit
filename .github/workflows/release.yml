@@ -108,7 +108,7 @@ jobs:
 
   # Auto-publish to npm whenever release-please cuts a new release.
   # Requires NPM_TOKEN secret (https://www.npmjs.com/settings/<user>/tokens
-  # → Granular Access Token, scope to @tansuasici/claude-code-kit, write).
+  # → Granular Access Token, scope to @tansuasici/agentic-code-kit, write).
   publish-npm:
     name: Publish to npm
     needs: release-please

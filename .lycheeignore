@@ -24,3 +24,7 @@ https://docs\.djangoproject\.com/llms\.txt
 # Both are history, not live references — keep them, skip the check.
 https://github\.com/WrongStack/WrongStack/.*
 https://github\.com/tansuasici/claude-code-kit/compare/v1\.0\.0\.\.\.v1\.1\.0
+
+# Release notes from before the rename. GitHub redirects the old name's pull and
+# commit pages but not /issues/N; the notes stay as they were published.
+https://github\.com/tansuasici/claude-code-kit/issues/[0-9]+

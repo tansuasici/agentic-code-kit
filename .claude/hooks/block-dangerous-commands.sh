@@ -17,6 +17,11 @@ if [ -z "$HOOK_LIB" ] || [ ! -f "$HOOK_LIB/json-parse.sh" ]; then
   exit 2
 fi
 source "$HOOK_LIB/json-parse.sh"
+# An older or edited library without the matcher would make every check a miss.
+if ! declare -F matches >/dev/null; then
+  echo "BLOCKED: $(basename "$0") needs a newer .claude/hooks/lib/json-parse.sh. Reinstall kit hooks (cck init --upgrade)." >&2
+  exit 2
+fi
 source "$HOOK_LIB/state-counter.sh"
 
 ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -41,42 +46,42 @@ RM_RECURSIVE='rm\s+(-[a-zA-Z]*r[a-zA-Z]*\s+(-[a-zA-Z]+\s+)*|-r\s+-f\s+|-f\s+-r\s
 # only the catastrophic roots and system trees are blocked.
 RM_SYS_DIRS='etc|usr|var|bin|sbin|lib|lib64|opt|boot|dev|proc|sys|root|srv|System|Library|Applications|private|Network|Volumes|cores'
 
-# rm -rf /   or   rm -rf /*   (whole filesystem)
-if grep -qE "${RM_RECURSIVE}/(\\*|[[:space:]]*($|[;&|]))" <<< "$COMMAND"; then
+# rm -rf /   or   rm -rf /*   (whole filesystem), also with more arguments after it
+if matches "$COMMAND" -E "${RM_RECURSIVE}/(\\*|[[:space:];&|]|$)"; then
   BLOCKED=true
   REASON="Recursive delete on root directory"
 fi
 
 # rm -rf /etc , /usr/local , sudo rm -rf /etc/nginx — any system path
-if grep -qE "${RM_RECURSIVE}/(${RM_SYS_DIRS})(/|[[:space:]]|[;&|]|$)" <<< "$COMMAND"; then
+if matches "$COMMAND" -E "${RM_RECURSIVE}/(${RM_SYS_DIRS})(/|[[:space:]]|[;&|]|$)"; then
   BLOCKED=true
   REASON="Recursive delete on a system directory"
 fi
 
 # Whole home directory: ~ , ~/Documents , \$HOME , /home/<user> , /Users/<user>.
 # Deeper paths (~/proj/dist, /home/u/app/node_modules) remain allowed.
-if grep -qE "${RM_RECURSIVE}(~|\\\$HOME|\\\$\{HOME\})(/[^/[:space:];&|]+)?([[:space:]]|[;&|]|$)" <<< "$COMMAND"; then
+if matches "$COMMAND" -E "${RM_RECURSIVE}(~|\\\$HOME|\\\$\{HOME\})(/[^/[:space:];&|]+)?([[:space:]]|[;&|]|$)"; then
   BLOCKED=true
   REASON="Recursive delete on home directory"
 fi
 
-if grep -qE "${RM_RECURSIVE}/(home|Users)(/[^/[:space:];&|]+)?([[:space:]]|[;&|]|$)" <<< "$COMMAND"; then
+if matches "$COMMAND" -E "${RM_RECURSIVE}/(home|Users)(/[^/[:space:];&|]+)?([[:space:]]|[;&|]|$)"; then
   BLOCKED=true
   REASON="Recursive delete on home directory"
 fi
 
-if grep -qE "${RM_RECURSIVE}\\.\s*($|[;&|])" <<< "$COMMAND"; then
+if matches "$COMMAND" -E "${RM_RECURSIVE}\\.\s*($|[;&|])"; then
   BLOCKED=true
   REASON="Recursive delete on current directory"
 fi
 
-if grep -qE "${RM_RECURSIVE}\\*" <<< "$COMMAND"; then
+if matches "$COMMAND" -E "${RM_RECURSIVE}\\*"; then
   BLOCKED=true
   REASON="Recursive delete with wildcard"
 fi
 
 # --no-preserve-root exists only to defeat rm's built-in root guard
-if grep -qE -- '--no-preserve-root' <<< "$COMMAND"; then
+if matches "$COMMAND" -E -- '--no-preserve-root'; then
   BLOCKED=true
   REASON="rm --no-preserve-root bypasses root protection"
 fi
@@ -90,35 +95,44 @@ fi
 # isn't mistaken for running it. Anything else (bash -c "…", eval, ssh host
 # "…") is read as is. A double-quoted string holding $( or a backtick is kept:
 # the shell runs that. The scanner follows quotes across lines and escapes.
+# It takes the text in pieces: awk's substr() gets slower with the string's length,
+# and a hook that times out doesn't block.
 strip_inert_quotes() {
-  awk -v q="'" 'BEGIN { RS = "\001"; ORS = "" } {
-    s = $0; out = ""; st = 0; buf = ""; n = length(s)
-    for (i = 1; i <= n; i++) {
-      c = substr(s, i, 1)
-      if (st == 0) {
-        if (c == "\\") { out = out c substr(s, i + 1, 1); i++; continue }
-        if (c == q) { st = 1; continue }
-        if (c == "\"") { st = 2; buf = ""; continue }
-        out = out c
-      } else if (st == 1) {
-        if (c == q) { st = 0; out = out q q }
-      } else {
-        if (c == "\\") { buf = buf c substr(s, i + 1, 1); i++; continue }
-        if (c == "\"") {
-          st = 0
-          if (index(buf, "$(") || index(buf, "`")) out = out "\"" buf "\""
-          else out = out "\"\""
-          continue
+  printf '%s' "$1" | LC_ALL=C awk -v q="'" '
+    function flush_quoted(end,  k) {
+      if (live) { printf "\""; for (k = 1; k <= nb; k++) printf "%s", b[k]; printf "%s", buf end }
+      else if (end != "") printf "\"\""
+      else printf "\""
+      nb = 0; buf = ""; live = 0
+    }
+    BEGIN { RS = "\001"; ORS = ""; size = 1000 } {
+    total = length($0)
+    for (at = 1; at <= total; at += size) {
+      s = substr($0, at, size + 1); n = length(s); if (n > size) n = size
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (esc) { esc = 0; if (st == 2) buf = buf c; else printf "%s", c; continue }
+        if (st == 0) {
+          if (c == "\\") { esc = 1; printf "%s", c; continue }
+          if (c == q) { st = 1; continue }
+          if (c == "\"") { st = 2; continue }
+          printf "%s", c
+        } else if (st == 1) {
+          if (c == q) { st = 0; printf "%s", q q }
+        } else {
+          if (c == "\\") { esc = 1; buf = buf c; continue }
+          if (c == "\"") { st = 0; flush_quoted("\""); continue }
+          if (c == "`" || (c == "$" && substr(s, i + 1, 1) == "(")) live = 1
+          buf = buf c
+          if (length(buf) > size) { b[++nb] = buf; buf = "" }
         }
-        buf = buf c
       }
     }
-    if (st == 2) out = out "\"" buf
-    print out
-  }' <<< "$1"
+    if (st == 2) { live = 1; flush_quoted("") }
+  }'
 }
 TEXT_ONLY='^[[:space:]]*(git[[:space:]]+([^;&|]*[[:space:]])?commit|gh[[:space:]]+(pr|issue)[[:space:]]+(create|comment|edit|review)|echo|printf|grep|rg)([[:space:]]|$)'
-if grep -qE "$TEXT_ONLY" <<< "$COMMAND"; then
+if matches "$COMMAND" -E "$TEXT_ONLY"; then
   UNQ=$(strip_inert_quotes "$COMMAND")
 else
   UNQ="$COMMAND"
@@ -131,12 +145,12 @@ GIT='(^|[^[:alnum:]_.-])git(\s+(-C|-c)\s+[^[:space:];&|]+|\s+-[pP]|\s+--(git-dir
 # or the end of the command.
 EOW='([[:space:];&|<>)`]|$)'
 
-if grep -qE "${GIT}reset\s+([^;&|]*\s)?[\"']?--hard" <<< "$UNQ"; then
+if matches "$UNQ" -E "${GIT}reset\s+([^;&|]*\s)?[\"']?--hard"; then
   BLOCKED=true
   REASON="git reset --hard discards all uncommitted changes"
 fi
 
-if grep -qE "${GIT}clean\s+(-[a-zA-Z]*f[a-zA-Z]*d|-[a-zA-Z]*d[a-zA-Z]*f|-[a-zA-Z]*f\s+-[a-zA-Z]*d|-[a-zA-Z]*d\s+-[a-zA-Z]*f)" <<< "$UNQ"; then
+if matches "$UNQ" -E "${GIT}clean\s+(-[a-zA-Z]*f[a-zA-Z]*d|-[a-zA-Z]*d[a-zA-Z]*f|-[a-zA-Z]*f\s+-[a-zA-Z]*d|-[a-zA-Z]*d\s+-[a-zA-Z]*f)"; then
   BLOCKED=true
   REASON="git clean -fd permanently deletes untracked files"
 fi
@@ -146,14 +160,11 @@ fi
 # Switching branches (git checkout main, git checkout -b x) stays allowed: git
 # itself refuses a switch that would lose work.
 # Conflict resolution (--ours / --theirs) is skipped, segment by segment.
-while IFS= read -r SEG; do
-  [ -z "$SEG" ] && continue
-  grep -qE "\s(--ours|--theirs)${EOW}" <<< "$SEG" && continue
-  if grep -qE "(checkout|switch)\s+([^;&|]*\s)?(--|-[a-zA-Z]*f[a-zA-Z]*|--force|--discard-changes|\.|\./[^[:space:];&|]*)${EOW}" <<< "$SEG"; then
-    BLOCKED=true
-    REASON="git checkout -- <path> / git checkout . / a forced checkout discards uncommitted changes"
-  fi
-done <<< "$(grep -oE "${GIT}(checkout|switch)${EOW}[^;&|]*" <<< "$UNQ" || true)"
+SEGS=$(pick "$UNQ" -oE "${GIT}(checkout|switch)${EOW}[^;&|]*")
+if matches "$(pick "$SEGS" -vE "\s(--ours|--theirs)${EOW}")" -E "(checkout|switch)\s+([^;&|]*\s)?(--|-[a-zA-Z]*f[a-zA-Z]*|--force|--discard-changes|\.|\./[^[:space:];&|]*)${EOW}"; then
+  BLOCKED=true
+  REASON="git checkout -- <path> / git checkout . / a forced checkout discards uncommitted changes"
+fi
 
 # git checkout <path> without -- (git checkout src/app.ts, git checkout HEAD x):
 # a regex can't tell a path from a branch, so look at the disk. An argument
@@ -164,14 +175,9 @@ done <<< "$(grep -oE "${GIT}(checkout|switch)${EOW}[^;&|]*" <<< "$UNQ" || true)"
 # the path resolves from the session's cwd (not after cd, not git -C <dir>).
 CWD=$(parse_json_field "cwd")
 { [ -n "$CWD" ] && [ -d "$CWD" ]; } || CWD="$PWD"
-while IFS= read -r CHECKOUT; do
-  [ -z "$CHECKOUT" ] && continue
-  if grep -qE "\s(-[a-zA-Z]*[bB]|--orphan|--ours|--theirs)${EOW}" <<< "$CHECKOUT"; then
-    continue
-  fi
-  ARGS=${CHECKOUT#*checkout}
-  ARGS=${ARGS%%[<>\)\`]*}
-  ARGS=${ARGS%%[[:space:]]#*}
+CHECKOUTS=$(pick "$UNQ" -oE "${GIT}checkout${EOW}[^;&|]*")
+CHECKOUTS=$(pick "$CHECKOUTS" -vE "\s(-[a-zA-Z]*[bB]|--orphan|--ours|--theirs)${EOW}")
+while IFS= read -r ARGS; do
   set -f
   for ARG in $ARGS; do
     ARG=${ARG#[\"\']}
@@ -189,21 +195,23 @@ while IFS= read -r CHECKOUT; do
     fi
   done
   set +f
-done <<< "$(grep -oE "${GIT}checkout${EOW}[^;&|]*" <<< "$UNQ" | sed -E 's/^[^g]*git/git/' || true)"
+done < <(printf '%s\n' "$CHECKOUTS" | LC_ALL=C awk '{
+  s = substr($0, index($0, "checkout") + 8)
+  if (match(s, /[<>)`]/)) s = substr(s, 1, RSTART - 1)
+  if (match(s, /[[:space:]]#/)) s = substr(s, 1, RSTART - 1)
+  print s
+}')
 
 # git restore overwrites working-tree files unless it only unstages
 # (--staged/-S without --worktree/-W). Judge each restore on its own arguments.
-while IFS= read -r RESTORE; do
-  [ -z "$RESTORE" ] && continue
-  if grep -qE "\s(--staged|-[a-zA-Z]*S[a-zA-Z]*)${EOW}" <<< "$RESTORE" \
-    && ! grep -qE "\s(--worktree|-[a-zA-Z]*W[a-zA-Z]*)${EOW}" <<< "$RESTORE"; then
-    continue
-  fi
+RESTORES=$(pick "$UNQ" -oE "${GIT}restore${EOW}[^;&|]*")
+if matches "$RESTORES" -E "\s(--worktree|-[a-zA-Z]*W[a-zA-Z]*)${EOW}" \
+  || matches "$(pick "$RESTORES" -vE "\s(--staged|-[a-zA-Z]*S[a-zA-Z]*)${EOW}")" .; then
   BLOCKED=true
   REASON="git restore discards uncommitted changes (git restore --staged only unstages and is allowed)"
-done <<< "$(grep -oE "${GIT}restore${EOW}[^;&|]*" <<< "$UNQ" || true)"
+fi
 
-if grep -qE "${GIT}stash\s+(drop|clear)${EOW}" <<< "$UNQ"; then
+if matches "$UNQ" -E "${GIT}stash\s+(drop|clear)${EOW}"; then
   BLOCKED=true
   REASON="git stash drop/clear deletes stashed work"
 fi
@@ -211,26 +219,26 @@ fi
 # Merging a pull request is outward-facing and the user's call: gh pr merge
 # (with or without -R owner/repo) and a PUT to the REST merge endpoint via gh api.
 GH_REPO='(\s+(-R|--repo)\s+[^[:space:];&|]+)?'
-if grep -qE "(^|[^[:alnum:]_.-])gh${GH_REPO}\s+pr${GH_REPO}\s+merge${EOW}" <<< "$UNQ" \
-  || { grep -qE "(^|[^[:alnum:]_.-])gh\s+api\s[^;&|]*pulls/[0-9]+/merge" <<< "$UNQ" \
-       && grep -qE "(^|[^[:alnum:]_.-])gh\s+api\s[^;&|]*(-X|--method)[[:space:]=]*[\"']?PUT" <<< "$UNQ"; }; then
+if matches "$UNQ" -E "(^|[^[:alnum:]_.-])gh${GH_REPO}\s+pr${GH_REPO}\s+merge${EOW}" \
+  || { matches "$UNQ" -E "(^|[^[:alnum:]_.-])gh\s+api\s[^;&|]*pulls/[0-9]+/merge" \
+       && matches "$UNQ" -E "(^|[^[:alnum:]_.-])gh\s+api\s[^;&|]*(-X|--method)[[:space:]=]*[\"']?PUT"; }; then
   BLOCKED=true
   REASON="gh pr merge merges a pull request — leave merging to the user"
 fi
 
 # Database destruction
-if grep -qiE 'DROP\s+(TABLE|DATABASE|SCHEMA)\b' <<< "$COMMAND"; then
+if matches "$COMMAND" -iE 'DROP\s+(TABLE|DATABASE|SCHEMA)\b'; then
   BLOCKED=true
   REASON="SQL DROP statement — destructive database operation"
 fi
 
-if grep -qiE 'TRUNCATE\s+TABLE\b' <<< "$COMMAND"; then
+if matches "$COMMAND" -iE 'TRUNCATE\s+TABLE\b'; then
   BLOCKED=true
   REASON="SQL TRUNCATE — deletes all rows permanently"
 fi
 
 # Docker destruction
-if grep -qE 'docker\s+system\s+prune\s+-a' <<< "$COMMAND"; then
+if matches "$COMMAND" -E 'docker\s+system\s+prune\s+-a'; then
   BLOCKED=true
   REASON="Docker system prune -a removes all unused images and containers"
 fi
@@ -238,7 +246,7 @@ fi
 # chmod/chown -R on the filesystem root or a system directory. Recursive perms
 # on app/home paths (/srv/app, /var/www, /home/u/app) stay allowed — those are
 # routine for deploys and were false-positives under the old `.*\s+/` matcher.
-if grep -qE '(chmod|chown)\s+-R\s+([^;&|]*\s)?/((etc|usr|bin|sbin|lib|lib64|boot|dev|proc|sys|root|System|Library)(/|[[:space:]]|[;&|]|$)|[[:space:]]*($|[;&|]))' <<< "$COMMAND"; then
+if matches "$COMMAND" -E '(chmod|chown)\s+-R\s+([^;&|]*\s)?/((etc|usr|bin|sbin|lib|lib64|boot|dev|proc|sys|root|System|Library)(/|[[:space:]]|[;&|]|$)|[[:space:]]*($|[;&|]))'; then
   BLOCKED=true
   REASON="Recursive permission change on a system directory"
 fi

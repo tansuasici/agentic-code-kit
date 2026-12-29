@@ -138,6 +138,7 @@ append_line ""
 #    behind them. Say where they really are, once.
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   append_line "Running as a plugin: the kit's reference docs are at $CLAUDE_PLUGIN_ROOT/agent_docs/ and its ruleset at $CLAUDE_PLUGIN_ROOT/CLAUDE.md. When a hook cites agent_docs/<file>, read it from there — this project does not have a copy."
+  append_line "The project's own AGENTS.md and CLAUDE.md win wherever they conflict with that ruleset. If the project says it tracks tasks somewhere else, use that instead of tasks/todo.md."
   append_line ""
 fi
 

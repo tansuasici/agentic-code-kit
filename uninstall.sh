@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 #
-# Claude Code Kit — Uninstaller
+# Agentic Code Kit — Uninstaller
 #
 # Usage:
+#   npx @tansuasici/agentic-code-kit uninstall [options]
 #   ./uninstall.sh              # Interactive — shows what will be removed, asks for confirmation
 #   ./uninstall.sh --dry-run    # Show what would be removed without deleting anything
-#   ./uninstall.sh --force      # Remove everything without confirmation
-#   ./uninstall.sh --keep-tasks # Keep tasks/ directory (lessons, decisions, handoffs)
+#   ./uninstall.sh --force      # Remove without confirmation
+#   ./uninstall.sh --keep-tasks # Keep tasks/ whole, also the files you never edited
+#
+# Removes a file only while it is still exactly what the kit wrote, going by the
+# sha256 install.sh recorded in .kit-baseline. A file you wrote or edited stays
+# and is listed.
 #
 
 set -euo pipefail
@@ -66,11 +71,13 @@ while [[ $# -gt 0 ]]; do
       echo "Options:"
       echo "  --dry-run, -n       Show what would be removed without deleting"
       echo "  --force, -f         Remove without confirmation"
-      echo "  --keep-tasks, -k    Keep tasks/ directory (lessons, decisions, handoffs)"
-      echo "  --keep-project, -p  Keep project overlay files (CLAUDE.project.md, agent_docs/project/, .claude/hooks/project/)"
-      echo "  --keep-wiki         Keep WIKI.md, raw-sources/, and wiki/ (knowledge wiki module data)"
-      echo "  --keep-artifacts    Keep ARTIFACTS.md and artifacts/ (HTML artifacts module data)"
+      echo "  --keep-tasks, -k    Keep tasks/ whole, also the files you never edited"
+      echo "  --keep-project, -p  Keep the project overlay files too (CLAUDE.project.md, REVIEW.md, agent_docs/project/, .claude/hooks/project/)"
+      echo "  --keep-wiki         Keep WIKI.md, raw-sources/ and wiki/ whole"
+      echo "  --keep-artifacts    Keep ARTIFACTS.md and artifacts/ whole"
       echo "  --help, -h          Show this help"
+      echo ""
+      echo "Files you wrote or edited are never removed, with or without these flags."
       exit 0
       ;;
     *)
@@ -79,371 +86,206 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# This removes whole folders, and another Claude kit uses the same ones for its
-# hooks, agents and skills. Removing them here would switch that kit's checks off.
+# Another Claude kit keeps its hooks, agents and skills in the same folders, and
+# some files are the same in both: removing them would switch that kit's checks off.
 # Each kit is two files only it ships, as in install.sh.
 for pair in MARKETING_MAP.md:.claude/hooks/claim-scan.sh DESIGN_MAP.md:.claude/hooks/motion-gate.sh MANUSCRIPT_MAP.md:.claude/hooks/citation-gate.sh; do
   mark="${pair%%:*}"; hook="${pair#*:}"
   [ -e "$DEST/$mark" ] && [ -e "$DEST/$hook" ] || continue
   echo "uninstall: this folder also has another Claude kit ($mark and $hook). Nothing was removed." >&2
-  echo "Both kits use CLAUDE.md and the same hook folders, so this would delete that kit's rules and hooks too." >&2
+  echo "Some hooks and docs are the same file in both kits, so this would delete that kit's too." >&2
   echo "To remove this kit and keep the other: move $mark out of the folder, rerun this with --keep-tasks --keep-project, move $mark back, then rerun the other kit's install.sh with --force to restore its files." >&2
-  echo "That removes the .sh files in .claude/hooks (the whole folder if it has no project/ subfolder), and .claude/agents, .claude/skills and scripts whole, so copy out anything of your own in them first." >&2
   exit 2
 done
 
 echo ""
-echo "  Claude Code Kit — Uninstaller"
+echo "  Agentic Code Kit — Uninstaller"
 echo "  =============================="
 echo ""
 
-# --- Detect what was installed ---
-
-FILES_TO_REMOVE=()
-DIRS_TO_REMOVE=()
-HAS_USER_DATA=false
-HAS_WIKI_USER_DATA=false
-HAS_ARTIFACTS_USER_DATA=false
-
-# Read the install manifest — the single record of what install.sh actually
-# shipped (scripts/lib/manifest.sh writes it). The path-based detection below is
-# coarse (whole directories); the manifest sweep at the end backstops it against
-# drift, so a file type a future kit version adds can't survive uninstall just
-# because this script's hardcoded paths weren't updated. Captured up front
-# because .kit-manifest is itself removed during uninstall.
-KIT_MANIFEST_ENTRIES=()
-if [ -f "$DEST/.kit-manifest" ]; then
-  while IFS= read -r _entry; do
-    [ -n "$_entry" ] && KIT_MANIFEST_ENTRIES+=("$_entry")
-  done < "$DEST/.kit-manifest"
-fi
-
-# Root files
-[ -f "$DEST/VERSION" ] && FILES_TO_REMOVE+=("VERSION")
-[ -f "$DEST/.kit-manifest" ] && FILES_TO_REMOVE+=(".kit-manifest")
-[ -f "$DEST/CLAUDE.md" ] && FILES_TO_REMOVE+=("CLAUDE.md")
-[ -f "$DEST/CODEBASE_MAP.md" ] && FILES_TO_REMOVE+=("CODEBASE_MAP.md")
-
-# Project overlay files
-PROJECT_FILES=()
-[ -f "$DEST/CLAUDE.project.md" ] && PROJECT_FILES+=("CLAUDE.project.md")
-[ -d "$DEST/agent_docs/project" ] && PROJECT_FILES+=("agent_docs/project/")
-# REVIEW.md is never removed: Claude Code's own reviewers read it, and a project
-# can have one without the kit (install keeps an existing one).
-[ -f "$DEST/REVIEW.md" ] && echo "  Leaving REVIEW.md in place (Claude Code's reviewers read it; delete it yourself if you don't want it)."
-[ -d "$DEST/.claude/hooks/project" ] && PROJECT_FILES+=(".claude/hooks/project/")
-
-if [ "$KEEP_PROJECT" = true ]; then
-  if [ "${#PROJECT_FILES[@]}" -gt 0 ]; then
-    warn "Keeping project overlay files (--keep-project)"
+# file_hash <path> — sha256 of a file; empty when no hashing tool exists.
+file_hash() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d' ' -f1
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"
   fi
-else
-  for f in ${PROJECT_FILES[@]+"${PROJECT_FILES[@]}"}; do
-    case "$f" in
-      */) DIRS_TO_REMOVE+=("$f") ;;
-      *)  FILES_TO_REMOVE+=("$f") ;;
-    esac
-  done
-fi
+}
 
-# Directories
-if [ -d "$DEST/agent_docs" ]; then
-  if [ "$KEEP_PROJECT" = true ] && [ -d "$DEST/agent_docs/project" ]; then
-    # Remove kit files only, preserve project/ subdirectory
-    DIRS_TO_REMOVE+=("agent_docs/*.md")
-  else
-    DIRS_TO_REMOVE+=("agent_docs/")
-  fi
-fi
-[ -d "$DEST/scripts" ] && DIRS_TO_REMOVE+=("scripts/")
+# hash_files — "<sha256><TAB><path>" for the NUL-separated paths on stdin (relative
+# to $DEST), in one go: a process per file takes seconds. Unreadable ones are left out.
+hash_files() {
+  (
+    cd "$DEST" || exit 0
+    if command -v sha256sum >/dev/null 2>&1; then
+      xargs -0 sha256sum
+    elif command -v shasum >/dev/null 2>&1; then
+      xargs -0 shasum -a 256
+    else
+      xargs -0 python3 -c 'import hashlib, sys
+for p in sys.argv[1:]:
+    print(hashlib.sha256(open(p, "rb").read()).hexdigest() + "  " + p)'
+    fi 2>/dev/null
+  ) | awk '{ print substr($0, 1, 64) "\t" substr($0, 67) }' || true
+}
 
-# tasks/ — may contain user data
-if [ -d "$DEST/tasks" ]; then
-  if [ "$KEEP_TASKS" = true ]; then
-    warn "Keeping tasks/ (--keep-tasks)"
-  else
-    # Check for user-generated content
-    TASK_FILES=0
-    # Legacy: pre-v? single-file lessons.md (old format) — any presence is user data
-    if [ -f "$DEST/tasks/lessons.md" ]; then
-      TASK_FILES=$((TASK_FILES + 1))
-    fi
-    # Current: per-file lessons under tasks/lessons/ — count files beyond the shipped scaffold
-    # (_index.md, _TEMPLATE.md, and the dated example are kit-managed)
-    if [ -d "$DEST/tasks/lessons" ]; then
-      USER_LESSONS=$(find "$DEST/tasks/lessons" -maxdepth 1 -type f -name "*.md" \
-        ! -name "_index.md" ! -name "_TEMPLATE.md" ! -name "2026-04-15-example-tsconfig.md" \
-        2>/dev/null | wc -l | tr -d ' ')
-      if [ "$USER_LESSONS" -gt 0 ]; then
-        TASK_FILES=$((TASK_FILES + USER_LESSONS))
-      fi
-      # Also treat substantially edited _index.md as user data (Top Rules populated)
-      if [ -f "$DEST/tasks/lessons/_index.md" ]; then
-        TOP_RULES=$(awk '/^## Top Rules/{flag=1; next} /^---/{flag=0} flag && /^- /' "$DEST/tasks/lessons/_index.md" 2>/dev/null | wc -l | tr -d ' ')
-        if [ "$TOP_RULES" -gt 0 ]; then
-          TASK_FILES=$((TASK_FILES + 1))
-        fi
-      fi
-    fi
-    if [ -f "$DEST/tasks/decisions.md" ]; then
-      DECISION_LINES=$(grep -c "^### ADR-" "$DEST/tasks/decisions.md" 2>/dev/null || echo "0")
-      if [ "$DECISION_LINES" -gt 1 ]; then
-        TASK_FILES=$((TASK_FILES + 1))
-      fi
-    fi
-    # find is pipefail-safe when no matches (unlike ls glob)
-    HANDOFF_COUNT=$(find "$DEST/tasks" -maxdepth 1 -type f -name "handoff-*.md" 2>/dev/null | wc -l | tr -d ' ')
-    if [ "$HANDOFF_COUNT" -gt 0 ]; then
-      TASK_FILES=$((TASK_FILES + HANDOFF_COUNT))
-    fi
-
-    if [ "$TASK_FILES" -gt 0 ]; then
-      HAS_USER_DATA=true
-    fi
-
-    DIRS_TO_REMOVE+=("tasks/")
-  fi
-fi
-
-# Wiki module (optional, installed via --wiki) — may contain user data
-WIKI_PRESENT=false
-if [ -f "$DEST/WIKI.md" ] || [ -d "$DEST/wiki" ] || [ -d "$DEST/raw-sources" ]; then
-  WIKI_PRESENT=true
-fi
-if [ "$WIKI_PRESENT" = true ]; then
-  if [ "$KEEP_WIKI" = true ]; then
-    warn "Keeping WIKI.md, wiki/, raw-sources/ (--keep-wiki)"
-  else
-    # User-data detection: any source file, or wiki pages beyond seed
-    WIKI_USER_FILES=0
-    if [ -d "$DEST/raw-sources" ]; then
-      RAW_COUNT=$(find "$DEST/raw-sources" -mindepth 1 -type f ! -name ".DS_Store" 2>/dev/null | wc -l | tr -d ' ')
-      WIKI_USER_FILES=$((WIKI_USER_FILES + RAW_COUNT))
-    fi
-    if [ -d "$DEST/wiki" ]; then
-      for sub in summaries entities concepts; do
-        if [ -d "$DEST/wiki/$sub" ]; then
-          SUB_COUNT=$(find "$DEST/wiki/$sub" -mindepth 1 -type f ! -name ".DS_Store" 2>/dev/null | wc -l | tr -d ' ')
-          WIKI_USER_FILES=$((WIKI_USER_FILES + SUB_COUNT))
-        fi
-      done
-      # log.md beyond seed (template has just the header line)
-      if [ -f "$DEST/wiki/log.md" ]; then
-        LOG_LINES=$(wc -l < "$DEST/wiki/log.md" | tr -d ' ')
-        [ "$LOG_LINES" -gt 1 ] && WIKI_USER_FILES=$((WIKI_USER_FILES + 1))
-      fi
-    fi
-    if [ "$WIKI_USER_FILES" -gt 0 ]; then
-      HAS_WIKI_USER_DATA=true
-    fi
-
-    [ -f "$DEST/WIKI.md" ] && FILES_TO_REMOVE+=("WIKI.md")
-    [ -d "$DEST/wiki" ] && DIRS_TO_REMOVE+=("wiki/")
-    [ -d "$DEST/raw-sources" ] && DIRS_TO_REMOVE+=("raw-sources/")
-  fi
-fi
-
-# HTML artifacts module (optional, installed via --html) — may contain user data
-ARTIFACTS_PRESENT=false
-if [ -f "$DEST/ARTIFACTS.md" ] || [ -d "$DEST/artifacts" ]; then
-  ARTIFACTS_PRESENT=true
-fi
-if [ "$ARTIFACTS_PRESENT" = true ]; then
-  if [ "$KEEP_ARTIFACTS" = true ]; then
-    warn "Keeping ARTIFACTS.md, artifacts/ (--keep-artifacts)"
-  else
-    # User-data detection: any artifact file beyond the two seed templates
-    if [ -d "$DEST/artifacts" ]; then
-      ART_USER_FILES=$(find "$DEST/artifacts" -mindepth 1 -maxdepth 1 -type f \
-        ! -name "design-system.html" ! -name "index.html" ! -name ".DS_Store" 2>/dev/null | wc -l | tr -d ' ')
-      if [ "$ART_USER_FILES" -gt 0 ]; then
-        HAS_ARTIFACTS_USER_DATA=true
-      fi
-    fi
-
-    [ -f "$DEST/ARTIFACTS.md" ] && FILES_TO_REMOVE+=("ARTIFACTS.md")
-    [ -d "$DEST/artifacts" ] && DIRS_TO_REMOVE+=("artifacts/")
-  fi
-fi
-
-# .claude/ subdirectories (kit-managed only)
-CLAUDE_DIRS_TO_REMOVE=()
-if [ -d "$DEST/.claude/hooks" ]; then
-  if [ "$KEEP_PROJECT" = true ] && [ -d "$DEST/.claude/hooks/project" ]; then
-    # Remove kit hooks only, preserve project/ subdirectory
-    CLAUDE_DIRS_TO_REMOVE+=(".claude/hooks/*.sh")
-  else
-    CLAUDE_DIRS_TO_REMOVE+=(".claude/hooks/")
-  fi
-fi
-[ -d "$DEST/.claude/agents" ] && CLAUDE_DIRS_TO_REMOVE+=(".claude/agents/")
-[ -d "$DEST/.claude/skills" ] && CLAUDE_DIRS_TO_REMOVE+=(".claude/skills/")
-
-CLAUDE_FILES_TO_REMOVE=()
-[ -f "$DEST/.claude/settings.json" ] && CLAUDE_FILES_TO_REMOVE+=(".claude/settings.json")
-# Kit owns only extensions/README.md; user-installed extensions are preserved.
-[ -f "$DEST/.claude/extensions/README.md" ] && CLAUDE_FILES_TO_REMOVE+=(".claude/extensions/README.md")
-
-# --- Manifest backstop set ---
-# Anything the manifest recorded that the coarse path-based detection above does
-# NOT already cover (drift: files a kit version ships but this script's hardcoded
-# paths don't remove — e.g. .claude/*.example templates). Honors the --keep-*
-# groups. Computed here so it shows in --dry-run and is removed for real alike.
-manifest_entry_covered() {
-  local p="$1" r pre ext
-  for r in ${FILES_TO_REMOVE[@]+"${FILES_TO_REMOVE[@]}"} ${CLAUDE_FILES_TO_REMOVE[@]+"${CLAUDE_FILES_TO_REMOVE[@]}"}; do
-    [ "$p" = "$r" ] && return 0
-  done
-  for r in ${DIRS_TO_REMOVE[@]+"${DIRS_TO_REMOVE[@]}"} ${CLAUDE_DIRS_TO_REMOVE[@]+"${CLAUDE_DIRS_TO_REMOVE[@]}"}; do
-    case "$r" in
-      */\*.sh|*/\*.md)
-        # A glob entry (e.g. .claude/hooks/*.sh, kept whole under --keep-project)
-        # covers only DIRECT children matching the pattern — NOT subdirs such as
-        # the manifest's .claude/hooks/lib, which the backstop must still remove.
-        pre="${r%/*}"; ext="${r##*.}"
-        case "$p" in
-          "$pre"/*/*) ;;                 # deeper than a direct child — not covered
-          "$pre"/*.$ext) return 0 ;;     # direct child with the pattern's extension
-        esac
-        ;;
-      *)
-        # A whole-directory entry covers everything beneath it.
-        pre="${r%/}"
-        case "$p" in "$pre"/*) return 0 ;; esac
-        ;;
-    esac
+# through_link <rel> — is a folder on the way to <rel> a symlink? What's behind it
+# may be shared with other projects.
+through_link() {
+  local dir
+  dir=$(dirname "$1")
+  while [ "$dir" != "." ]; do
+    [ -L "$DEST/$dir" ] && return 0
+    dir=$(dirname "$dir")
   done
   return 1
 }
 
-BACKSTOP_TO_REMOVE=()
-for _entry in ${KIT_MANIFEST_ENTRIES[@]+"${KIT_MANIFEST_ENTRIES[@]}"}; do
-  case "$_entry" in
-    tasks/*)      [ "$KEEP_TASKS" = true ] && continue ;;
-    WIKI.md)      [ "$KEEP_WIKI" = true ] && continue ;;
-    ARTIFACTS.md) [ "$KEEP_ARTIFACTS" = true ] && continue ;;
+# kept_by_flag <rel> — does a --keep-* flag cover it?
+kept_by_flag() {
+  case "$1" in
+    tasks/*) [ "$KEEP_TASKS" = true ] ;;
+    CLAUDE.project.md|REVIEW.md|agent_docs/project|agent_docs/project/*|.claude/hooks/project|.claude/hooks/project/*) [ "$KEEP_PROJECT" = true ] ;;
+    WIKI.md|wiki|wiki/*|raw-sources|raw-sources/*) [ "$KEEP_WIKI" = true ] ;;
+    ARTIFACTS.md|artifacts|artifacts/*) [ "$KEEP_ARTIFACTS" = true ] ;;
+    *) return 1 ;;
   esac
-  [ -e "$DEST/$_entry" ] || continue
-  manifest_entry_covered "$_entry" && continue
-  BACKSTOP_TO_REMOVE+=("$_entry")
-done
+}
 
-# --- Nothing to remove? ---
-
-TOTAL=$(( ${#FILES_TO_REMOVE[@]} + ${#DIRS_TO_REMOVE[@]} + ${#CLAUDE_DIRS_TO_REMOVE[@]} + ${#CLAUDE_FILES_TO_REMOVE[@]} + ${#BACKSTOP_TO_REMOVE[@]} ))
-
-if [ "$TOTAL" -eq 0 ]; then
-  info "No Claude Code Kit files found in $(pwd)"
-  echo "  Nothing to remove."
-  echo ""
-  exit 0
-fi
-
-# --- Show what will be removed ---
-
-echo -e "  ${CYAN}Files to remove:${NC}"
-echo ""
-
-if [ ${#FILES_TO_REMOVE[@]} -gt 0 ]; then
-  for f in "${FILES_TO_REMOVE[@]}"; do
-    echo -e "    ${RED}✕${NC} $f"
-  done
-fi
-
-if [ ${#DIRS_TO_REMOVE[@]} -gt 0 ]; then
-  for d in "${DIRS_TO_REMOVE[@]}"; do
-    if [ "$d" = "tasks/" ] && [ "$HAS_USER_DATA" = true ]; then
-      echo -e "    ${RED}✕${NC} $d ${YELLOW}(contains your data!)${NC}"
-    elif { [ "$d" = "wiki/" ] || [ "$d" = "raw-sources/" ]; } && [ "$HAS_WIKI_USER_DATA" = true ]; then
-      echo -e "    ${RED}✕${NC} $d ${YELLOW}(contains your data!)${NC}"
-    elif [ "$d" = "artifacts/" ] && [ "$HAS_ARTIFACTS_USER_DATA" = true ]; then
-      echo -e "    ${RED}✕${NC} $d ${YELLOW}(contains your data!)${NC}"
-    else
-      echo -e "    ${RED}✕${NC} $d"
+# print_list <items…> — one per line, long lists cut short.
+print_list() {
+  local item n=0
+  for item in "$@"; do
+    n=$((n + 1))
+    if [ "$n" -gt 40 ]; then
+      echo "      … and $(($# - 40)) more"
+      return 0
     fi
+    echo "      $item"
   done
-fi
+}
 
-if [ ${#CLAUDE_DIRS_TO_REMOVE[@]} -gt 0 ]; then
-  for d in "${CLAUDE_DIRS_TO_REMOVE[@]}"; do
-    echo -e "    ${RED}✕${NC} $d"
+# prune_dirs <rel> — remove the folders above <rel> that are now empty.
+prune_dirs() {
+  local dir
+  dir=$(dirname "$1")
+  while [ "$dir" != "." ]; do
+    if [ "$(ls -A "$DEST/$dir" 2>/dev/null)" = ".DS_Store" ]; then
+      rm -f "${DEST:?}/${dir:?}/.DS_Store"
+    fi
+    rmdir "${DEST:?}/${dir:?}" 2>/dev/null || return 0
+    dir=$(dirname "$dir")
   done
-fi
+}
 
-if [ ${#CLAUDE_FILES_TO_REMOVE[@]} -gt 0 ]; then
-  for f in "${CLAUDE_FILES_TO_REMOVE[@]}"; do
-    echo -e "    ${RED}✕${NC} $f"
-  done
-fi
+# --- What did the kit write? ---
 
-if [ ${#BACKSTOP_TO_REMOVE[@]} -gt 0 ]; then
-  for f in "${BACKSTOP_TO_REMOVE[@]}"; do
-    echo -e "    ${RED}✕${NC} $f ${DIM}(manifest)${NC}"
-  done
-fi
-
-# Check if .claude/ will be empty after removal
-CLAUDE_WILL_BE_EMPTY=false
-if [ -d "$DEST/.claude" ]; then
-  # Count items that will remain in .claude/ after removal
-  REMAINING=0
-  for item in "$DEST/.claude/"*; do
-    [ -e "$item" ] || continue
-    basename=$(basename "$item")
-    # Skip items we're removing
-    case "$basename" in
-      hooks|agents|skills|settings.json|settings.local.json) continue ;;
-      .DS_Store) continue ;;
-      extensions)
-        # kit owns only extensions/README.md; count as remaining only if the
-        # user installed their own extensions under it.
-        [ -n "$(ls -A "$item" 2>/dev/null | grep -vx 'README.md')" ] && REMAINING=$((REMAINING + 1))
-        continue
-        ;;
-      *)
-        # A .claude/ item the manifest backstop will remove doesn't count as remaining.
-        _rel=".claude/$basename"; _covered=0
-        for _b in ${BACKSTOP_TO_REMOVE[@]+"${BACKSTOP_TO_REMOVE[@]}"}; do
-          case "$_b" in "$_rel"|"$_rel"/*) _covered=1; break ;; esac
-        done
-        [ "$_covered" -eq 1 ] || REMAINING=$((REMAINING + 1))
-        ;;
-    esac
-  done
-  if [ "$REMAINING" -eq 0 ]; then
-    CLAUDE_WILL_BE_EMPTY=true
-    echo -e "    ${DIM}(will also remove empty .claude/ directory)${NC}"
+BASELINE="$DEST/.kit-baseline"
+if [ ! -f "$BASELINE" ]; then
+  if [ ! -f "$DEST/.kit-manifest" ]; then
+    info "No Agentic Code Kit files found in $(pwd)"
+    echo "  Nothing to remove."
+    echo ""
+    exit 0
   fi
+  error "This install has no .kit-baseline, so the kit's files can't be told from yours. Nothing was removed.
+       Run install.sh --upgrade once (it writes that record and keeps your files), then run this again."
+fi
+if [ -z "$(file_hash "$BASELINE")" ]; then
+  error "No sha256 tool found (sha256sum, shasum or python3), so the kit's files can't be told from yours. Nothing was removed."
 fi
 
-echo ""
+# Kits up to v1.33.1 recorded less than they wrote. Run from a copy of the kit, this
+# recognises the rest too; run alone (curl), it lists them under "Stays".
+KNOWN=""
+# Through a pipe BASH_SOURCE is empty; a guess would be the project's own scripts/.
+KIT_LIB=""
+if [ -n "${BASH_SOURCE[0]:-}" ]; then KIT_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/lib"; fi
+if [ -n "$KIT_LIB" ] && [ -f "$KIT_LIB/known-files.sh" ] && [ -f "$KIT_LIB/shipped-hashes.txt" ]; then
+  . "$KIT_LIB/known-files.sh"
+  KNOWN=$(known_files "$KIT_LIB/shipped-hashes.txt" "$BASELINE")
+fi
 
-# Warn about user data
-if [ "$HAS_USER_DATA" = true ]; then
-  warn "tasks/ contains your session data (lessons, decisions, or handoffs)"
-  echo -e "       Use ${CYAN}--keep-tasks${NC} to preserve it"
+# The record sits in the project, where anyone can edit it: only a path the kit
+# installs to counts, and none that leads out of the project. Git may have checked
+# it out with CRLF line ends.
+KIT_ROOT_FILES="VERSION CLAUDE.md CODEBASE_MAP.md CLAUDE.project.md REVIEW.md WIKI.md ARTIFACTS.md"
+KIT_DIRS="agent_docs tasks scripts wiki raw-sources artifacts .claude/hooks .claude/agents .claude/skills .claude/extensions"
+KIT_CLAUDE_FILES=".claude/settings.json .claude/mcp-allowlist.txt.example .claude/commands.json.example"
+RECORD=$(awk -F'\t' -v files="$KIT_ROOT_FILES $KIT_CLAUDE_FILES" -v dirs="$KIT_DIRS" '
+  BEGIN { n = split(files, f, " "); for (i = 1; i <= n; i++) ours[f[i]] = 1; m = split(dirs, d, " ") }
+  { sub(/\r$/, "") }
+  /^#/ || NF != 2 || $2 ~ /(^|\/)\.\.(\/|$)/ { next }
+  { p = $2; sub(/\.kit-new(\.[0-9]+)?$/, "", p); ok = p in ours
+    for (i = 1; i <= m && !ok; i++) ok = index($2, d[i] "/") == 1 }
+  ok' "$BASELINE" <(printf '%s\n' "$KNOWN"))
+PRESENT=()
+while IFS=$'\t' read -r _ rel; do
+  if [ -n "$rel" ] && [ -f "$DEST/$rel" ] && [ ! -L "$DEST/$rel" ] && ! through_link "$rel"; then PRESENT+=("$rel"); fi
+done <<<"$RECORD"
+HASHES=""
+if [ "${#PRESENT[@]}" -gt 0 ]; then HASHES=$(printf '%s\0' "${PRESENT[@]}" | hash_files); fi
+
+REMOVE=()
+EDITED=()
+FLAGGED=false
+while IFS=$'\t' read -r hash rel; do
+  if [ -z "$rel" ] || { [ ! -e "$DEST/$rel" ] && [ ! -L "$DEST/$rel" ]; }; then continue; fi
+  if kept_by_flag "$rel"; then
+    FLAGGED=true
+  elif [[ $'\n'"$HASHES"$'\n' == *$'\n'"$hash"$'\t'"$rel"$'\n'* ]]; then
+    REMOVE+=("$rel")
+  else
+    EDITED+=("$rel")
+  fi
+done <<<"$RECORD"
+
+# Everything else in the kit's folders: the user's, or not on record as the kit's.
+OTHERS=()
+while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
+  if ! kept_by_flag "$rel"; then OTHERS+=("$rel"); fi
+done < <(
+  cd "$DEST" && for p in $KIT_ROOT_FILES $KIT_DIRS .claude/settings.json .kit-backup; do
+    if [ -e "$p" ] || [ -L "$p" ]; then find "$p" ! -type d ! -name .DS_Store; fi
+  done | awk -F'\t' 'NR == FNR { sub(/\r$/, ""); if (NF == 2) known[$2] = 1; next } !($0 in known)' <(cat "$BASELINE"; printf '\n%s\n' "$KNOWN") - | LC_ALL=C sort
+)
+
+# --- Show it ---
+
+if [ "${#REMOVE[@]}" -gt 0 ]; then
+  echo -e "  ${CYAN}Will be removed${NC} — ${#REMOVE[@]} files, exactly as the kit wrote them:"
+  echo ""
+  # One line per top-level file or folder; the folders under .claude/ separately.
+  printf '%s\n' "${REMOVE[@]}" | awk -F/ '
+    { k = NF == 1 ? $1 : ($1 == ".claude" && NF > 2 ? $1 "/" $2 "/" : ($1 == ".claude" ? $0 : $1 "/")) }
+    !(k in n) { order[++c] = k }
+    { n[k]++ }
+    END { for (i = 1; i <= c; i++) printf "      %s%s\n", order[i], order[i] ~ /\/$/ ? " (" n[order[i]] ")" : "" }'
+  echo ""
+fi
+if [ "${#EDITED[@]}" -gt 0 ]; then
+  echo -e "  ${GREEN}Stays${NC} — not what the kit wrote there (edited, or your own):"
+  echo ""
+  print_list "${EDITED[@]}"
+  echo ""
+fi
+if [ "${#OTHERS[@]}" -gt 0 ]; then
+  echo -e "  ${GREEN}Stays${NC} — the kit has no record of writing these:"
+  echo ""
+  print_list "${OTHERS[@]}"
+  echo ""
+fi
+if [ "$FLAGGED" = true ]; then
+  info "Files covered by your --keep flags stay too"
   echo ""
 fi
 
-# Warn about wiki user data
-if [ "$HAS_WIKI_USER_DATA" = true ]; then
-  warn "wiki/ or raw-sources/ contains your knowledge data (ingested sources, wiki pages)"
-  echo -e "       Use ${CYAN}--keep-wiki${NC} to preserve WIKI.md + wiki/ + raw-sources/"
-  echo ""
-fi
-
-# Warn about artifacts user data
-if [ "$HAS_ARTIFACTS_USER_DATA" = true ]; then
-  warn "artifacts/ contains your generated HTML artifacts (specs, reports, etc.)"
-  echo -e "       Use ${CYAN}--keep-artifacts${NC} to preserve ARTIFACTS.md + artifacts/"
-  echo ""
-fi
-
-# Warn about project overlay files being removed
-if [ "$KEEP_PROJECT" = false ] && [ "${#PROJECT_FILES[@]}" -gt 0 ]; then
-  warn "Project overlay files will be removed (your project-specific customizations)"
-  echo -e "       Use ${CYAN}--keep-project${NC} to preserve them"
-  echo ""
+SETTINGS_KEPT=false
+if [ -f "$DEST/.claude/settings.json" ] && [[ " ${REMOVE[*]-} " != *" .claude/settings.json "* ]]; then
+  if grep -q '\.claude/hooks/' "$DEST/.claude/settings.json"; then SETTINGS_KEPT=true; fi
 fi
 
 # --- Dry run exits here ---
@@ -457,7 +299,7 @@ fi
 # --- Confirm ---
 
 if [ "$FORCE" != true ]; then
-  read -p "  Remove all listed files? (y/N) " -n 1 -r < /dev/tty
+  read -p "  Remove the ${#REMOVE[@]} files the kit wrote? (y/N) " -n 1 -r < /dev/tty
   echo ""
   echo ""
   if [[ ! $REPLY =~ ^[Yy]$ ]]; then
@@ -469,86 +311,29 @@ fi
 
 # --- Remove ---
 
-# Root files
-if [ ${#FILES_TO_REMOVE[@]} -gt 0 ]; then
-  for f in "${FILES_TO_REMOVE[@]}"; do
-    rm -f "$DEST/$f"
-    ok "Removed $f"
-  done
-fi
-
-# Directories
-if [ ${#DIRS_TO_REMOVE[@]} -gt 0 ]; then
-  for d in "${DIRS_TO_REMOVE[@]}"; do
-    case "$d" in
-      *\*.md|*\*.sh)
-        # Glob pattern — remove matching files, then try to rmdir the parent
-        local_dir="${d%/*}"
-        rm -f "$DEST/"$d 2>/dev/null
-        rmdir "$DEST/$local_dir" 2>/dev/null || true
-        ok "Removed kit files from $local_dir/"
-        ;;
-      *)
-        rm -rf "$DEST/$d"
-        ok "Removed $d"
-        ;;
-    esac
-  done
-fi
-
-# .claude/ subdirectories
-if [ ${#CLAUDE_DIRS_TO_REMOVE[@]} -gt 0 ]; then
-  for d in "${CLAUDE_DIRS_TO_REMOVE[@]}"; do
-    case "$d" in
-      *\*.sh)
-        # Glob pattern — remove matching files, then try to rmdir the parent
-        local_dir="${d%/*}"
-        rm -f "$DEST/"$d 2>/dev/null
-        rmdir "$DEST/$local_dir" 2>/dev/null || true
-        ok "Removed kit files from $local_dir/"
-        ;;
-      *)
-        rm -rf "$DEST/$d"
-        ok "Removed $d"
-        ;;
-    esac
-  done
-fi
-
-# .claude/ files
-if [ ${#CLAUDE_FILES_TO_REMOVE[@]} -gt 0 ]; then
-  for f in "${CLAUDE_FILES_TO_REMOVE[@]}"; do
-    rm -f "$DEST/$f"
-    ok "Removed $f"
-  done
-fi
-
-# Manifest backstop — remove drift the path-based detection above didn't cover.
-if [ ${#BACKSTOP_TO_REMOVE[@]} -gt 0 ]; then
-  for f in "${BACKSTOP_TO_REMOVE[@]}"; do
-    rm -rf "$DEST/$f"
-    ok "Removed $f (manifest)"
-    # Tidy an immediate parent dir the sweep may have emptied (e.g. a new top-level dir).
-    _parent="${f%/*}"
-    [ "$_parent" != "$f" ] && rmdir "$DEST/$_parent" 2>/dev/null || true
-  done
-fi
-
-# Remove the extensions/ slot only if it's now empty (user extensions preserved).
-if [ -d "$DEST/.claude/extensions" ]; then
-  rm -f "$DEST/.claude/extensions/.DS_Store"
-  rmdir "$DEST/.claude/extensions" 2>/dev/null && ok "Removed empty .claude/extensions/" || true
-fi
-
-# Clean up empty .claude/ directory
-if [ "$CLAUDE_WILL_BE_EMPTY" = true ] && [ -d "$DEST/.claude" ]; then
-  # Remove .DS_Store if it's the only thing left
-  rm -f "$DEST/.claude/.DS_Store"
-  rmdir "$DEST/.claude" 2>/dev/null && ok "Removed empty .claude/" || true
-fi
+for rel in ${REMOVE[@]+"${REMOVE[@]}"}; do
+  rm -f "${DEST:?}/${rel:?}"
+  prune_dirs "$rel"
+done
+rm -f "${DEST:?}/.kit-manifest" "${DEST:?}/.kit-baseline"
+# Folders install.sh creates empty; rmdir leaves them if you put something there.
+for dir in agent_docs/project .claude/hooks/project raw-sources wiki/summaries wiki/entities wiki/concepts; do
+  if [ -d "$DEST/$dir" ] && [ ! -L "$DEST/$dir" ] && ! through_link "$dir" && ! kept_by_flag "$dir"; then
+    prune_dirs "$dir/x"
+  fi
+done
+ok "Removed ${#REMOVE[@]} files"
 
 echo ""
-echo "  Claude Code Kit has been removed."
+if [ $((${#EDITED[@]} + ${#OTHERS[@]})) -gt 0 ]; then
+  echo "  Agentic Code Kit has been removed. The files listed under \"Stays\" are still here; delete the ones you don't need."
+else
+  echo "  Agentic Code Kit has been removed."
+fi
+if [ "$SETTINGS_KEPT" = true ]; then
+  echo ""
+  warn ".claude/settings.json stays, but it still runs the kit's hooks, which are gone. Remove their entries from its \"hooks\" section."
+fi
 echo ""
 echo "  Note: Your .gitignore was not modified."
 echo "  You may want to remove kit-related entries manually."

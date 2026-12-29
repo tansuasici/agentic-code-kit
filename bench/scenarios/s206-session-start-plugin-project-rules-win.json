@@ -1,0 +1,23 @@
+{
+  "name": "s206-session-start-plugin-project-rules-win",
+  "hook": ".claude/hooks/session-start.sh",
+  "env": {
+    "CLAUDE_PLUGIN_ROOT": "/opt/plugins/code-kit"
+  },
+  "setup_files": {
+    "AGENTS.md": "# AGENTS.md\nTasks live in Linear.\n"
+  },
+  "payload": {
+    "source": "startup",
+    "session_id": "s"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_contains": [
+      "/opt/plugins/code-kit/CLAUDE.md",
+      "AGENTS.md and CLAUDE.md win",
+      "instead of tasks/todo.md"
+    ]
+  },
+  "notes": "In plugin mode the kit's ruleset yields to the project's own rules and task tracker."
+}

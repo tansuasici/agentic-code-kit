@@ -59,7 +59,7 @@ fi
 
 # Allowlist present → enforce. Empty server name can't be matched; block to be safe.
 ALLOWED_SERVERS=$(grep -vE '^[[:space:]]*(#|$)' "$ALLOWLIST" || true)
-if [ -n "$SERVER" ] && grep -qxF "$SERVER" <<< "$ALLOWED_SERVERS"; then
+if [ -n "$SERVER" ] && matches "$ALLOWED_SERVERS" -xF -- "$SERVER"; then
   remind_once
   exit 0
 fi

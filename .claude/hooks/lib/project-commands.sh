@@ -38,7 +38,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/python3.sh"
 
 # _project_commands_py <file> <mode> [args...] — one python for every query.
 _project_commands_py() {
-  python3 - "$@" <<'PY'
+  # No here-document: see _gate_state_py. No single quotes inside.
+  python3 -c '
 import json, math, sys
 
 f, mode, args = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -66,6 +67,7 @@ if mode == "error":
         print(".claude/commands.json must be a JSON object")
         sys.exit(0)
     problems = []
+    expected = ", ".join(ALLOWED)
 
     def check(obj, where):
         for k, v in obj.items():
@@ -75,19 +77,19 @@ if mode == "error":
                 if isinstance(v, dict):
                     check(v, "commands.")
                 else:
-                    problems.append('"commands" must be an object')
+                    problems.append("\"commands\" must be an object")
             elif k not in ALLOWED:
-                problems.append(f'unknown key "{where}{k}" (expected {", ".join(ALLOWED)}, or a "//" comment)')
+                problems.append(f"unknown key \"{where}{k}\" (expected {expected}, or a \"//\" comment)")
             elif k == "timeout":
                 if (isinstance(v, bool) or not isinstance(v, (int, float))
                         or not math.isfinite(v) or v <= 0):
-                    problems.append(f'"{where}timeout" must be a positive number of seconds')
+                    problems.append(f"\"{where}timeout\" must be a positive number of seconds")
             elif not isinstance(v, str):
-                problems.append(f'"{where}{k}" must be a string: the command, or "" for none')
+                problems.append(f"\"{where}{k}\" must be a string: the command, or \"\" for none")
             elif k == "test-file" and v.strip() and "{file}" not in v:
                 # Without the placeholder the command runs the whole suite on
                 # every edit — the cost the per-edit gate exists to avoid.
-                problems.append(f'"{where}test-file" must contain the "{{file}}" placeholder (e.g. "npx vitest run {{file}}"), or be "" for none')
+                problems.append(f"\"{where}test-file\" must contain the \"{{file}}\" placeholder (e.g. \"npx vitest run {{file}}\"), or be \"\" for none")
 
     check(d, "")
     if problems:
@@ -122,8 +124,8 @@ elif mode == "check":
             sys.exit(0)
         if isinstance(v, str):
             off.append(key)
-    print(f"off\t{', '.join(off)}" if off and len(off) == len(args) else "auto")
-PY
+    print("off\t" + ", ".join(off) if off and len(off) == len(args) else "auto")
+' "$@"
 }
 
 # project_command <root> <key> — the declared command, or empty if unset / "" / no file.

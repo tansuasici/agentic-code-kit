@@ -308,9 +308,26 @@ Track important technical decisions here so they don't get lost between sessions
   - Pairs naturally with `/harness-init` (ADR-010 in PR #124) — that skill scaffolds `docs/QUALITY_SCORE.md`; this skill maintains it
   - **NOTE on numbering**: ADR-005..010 are reserved by PRs #117..#124 (assumed merge order). If merge order changes, renumber to next free slot at merge time.
 
+### ADR-028: Upgrade and uninstall leave every file the user wrote or edited alone
+- **Date**: 2026-12-29
+- **Status**: accepted — replaces ADR-023's choice for a file with no entry in `.kit-baseline`, and ADR-017's `.kit-backup/`
+- **Context**: `uninstall.sh` removed whole folders and root files by name, so a project's own `CLAUDE.md`, `agent_docs/` or `scripts/` went with the kit. `--upgrade` replaced a user's file at a kit path when the record didn't list it. Both installs and upgrades overwrote a project's own `VERSION`. The user decided one rule for all their kits: upgrade and uninstall never touch a file the user wrote or edited.
+- **Options** (telling an old kit file from the user's own without a record; ADR-023 kept the replace-with-backup route because "keep it" would freeze the kit's own unrecorded files):
+  - A) Replace with a backup, as before — breaks the rule.
+  - B) Keep everything unrecorded — freezes hooks of older installs at their old version, as ADR-023 measured.
+  - C) **Keep it unless it is byte for byte what an earlier kit shipped at that path**, looked up in a fixed list of hashes (`scripts/lib/shipped-hashes.txt`, 21 KB, made from the git history up to v1.33.1).
+- **Decision**: C, and:
+  - Every file `install.sh` writes is recorded in `.kit-baseline`, seeds (`tasks/`, `CODEBASE_MAP.md`, `REVIEW.md`, overlays, modules) and `.kit-new` copies included. So the list never needs to grow after v1.33.1.
+  - `uninstall.sh` removes a file only if its hash is the recorded one, and lists what stays. Without a record it removes nothing and points at `--upgrade`. It never deletes through a symlinked folder.
+  - `--template` no longer replaces a `CLAUDE.md` the kit didn't write: the template lands beside it as `CLAUDE.md.kit-new`.
+  - `VERSION` is written only when it's missing or the kit's own. The kit version is also in `.kit-baseline` as `#version`.
+- **Consequences**:
+  - An edited kit file from before the record gets a `.kit-new` instead of being replaced; a hook edited that way stays old until the user merges it. The upgrade names it.
+  - After uninstall an edited `.claude/settings.json` can still name hooks that are gone; uninstall says so.
+
 ### ADR-023: Upgrade safety — the preview writes nothing, and a CLAUDE.md is the kit's only if it reads like one
 - **Date**: 2026-09-11
-- **Status**: accepted
+- **Status**: accepted — the no-entry rule is replaced by ADR-028
 - **Context**: A review of `--upgrade` and `--diff` (ADR-017, ADR-021) reproduced ten ways they lost or misreported user files (TAN-6279). The `--diff` scratch copy kept symlinks, so its upgrade wrote through a linked `.claude/hooks` into the target and the backup went away with the scratch dir. The stale report trusted `.kit-manifest`, which older installs filled with the project's own scripts and skills, and told users to delete them. A retitled pre-baseline `CLAUDE.md` was swapped for an auto-detected template, and a `CLAUDE.md` written by `/init` — its first line is `# CLAUDE.md` too — was replaced as if it were the kit's generic template. An upgrade wrote into the existing file, so another hard link to it lost the user's content, and `chmod +x` over `*.sh` took the run down whenever a broken link sat among them. Smaller ones: the upgrade didn't count files it created outside the per-file path; a relative `--local` broke `--diff`; an upgrade without a hash tool left stale baseline hashes; an existing `.kit-new` was overwritten; .NET detection looked only at the root.
 - **Options** (the two rules that needed a choice):
   - A file with no entry in `.kit-baseline`: A) **Replace it, keep the previous copy in `.kit-backup/` and name both in the log** — the route an install from before the record takes. B) Treat it as the user's own: keep it, offer `<file>.kit-new`, record nothing. B was written and then backed out: the record isn't complete enough for it. A plain re-run over an older install records only the two or three files it copied, and a plain upgrade records no module files, so kit files under such a record would be frozen as "yours" and never updated again — one more `.kit-new` per release (60 of them, measured over a few releases). A `#covers` line saying which parts of the kit a record covers repairs B, but the record is written from some fifteen places in `install.sh`, and one of them forgotten brings the freeze back. A file of the user's own replaced with a backup is recoverable; a safety hook frozen at an old version is not visible at all.

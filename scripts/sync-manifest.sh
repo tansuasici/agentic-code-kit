@@ -34,7 +34,7 @@ KIT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KIT_ROOT"
 # Without `set -e` a failed source runs on and reports "in sync" — stop here.
 if [ ! -f "$KIT_ROOT/scripts/lib/manifest.sh" ]; then
-  echo "sync-manifest: scripts/lib/manifest.sh not found under $KIT_ROOT — run this from a Claude Code Kit checkout." >&2
+  echo "sync-manifest: scripts/lib/manifest.sh not found under $KIT_ROOT — run this from a Agentic Code Kit checkout." >&2
   exit 2
 fi
 . "$KIT_ROOT/scripts/lib/manifest.sh"

@@ -1,13 +1,13 @@
 {
-  "name": "@tansuasici/claude-code-kit",
+  "name": "@tansuasici/agentic-code-kit",
   "version": "1.33.1",
-  "description": "Drop-in starter kit that turns Claude Code from eager intern to staff engineer",
+  "description": "Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tansuasici/claude-code-kit.git"
+    "url": "git+https://github.com/tansuasici/agentic-code-kit.git"
   },
-  "homepage": "https://github.com/tansuasici/claude-code-kit",
+  "homepage": "https://github.com/tansuasici/agentic-code-kit",
   "keywords": [
     "claude-code",
     "claude",
@@ -20,13 +20,16 @@
     "developer-tools"
   ],
   "bin": {
-    "cck": "bin/claude-code-kit.js"
+    "agentic-code-kit": "bin/agentic-code-kit.js",
+    "cck": "bin/agentic-code-kit.js"
   },
   "scripts": {
-    "test": "npm run bench && npm run test:install && npm run test:other-kit && npm run test:cli",
+    "test": "npm run bench && npm run test:guard-hooks && npm run test:install && npm run test:other-kit && npm run test:skills-only && npm run test:cli",
     "bench": "bash scripts/run-bench.sh",
+    "test:guard-hooks": "bash scripts/test-guard-hooks.sh",
     "test:install": "bash scripts/test-install.sh",
     "test:other-kit": "bash scripts/test-other-kit.sh",
+    "test:skills-only": "bash scripts/test-skills-only.sh",
     "test:cli": "bash scripts/test-cli.sh",
     "lint:skills": "bash scripts/validate-skills.sh",
     "check:manifest": "bash scripts/sync-manifest.sh --check",
@@ -50,6 +53,10 @@
     ".claude/mcp-allowlist.txt.example",
     "scaffold/",
     "scripts/lib/manifest.sh",
+    "scripts/lib/known-files.sh",
+    "scripts/lib/shipped-hashes.txt",
+    "scripts/lib/skills-only.sed",
+    "scripts/lib/skills-only.sh",
     "scripts/convert.sh",
     "scripts/doctor.sh",
     "scripts/gen-agents-md.sh",

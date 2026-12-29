@@ -1,0 +1,13 @@
+{
+  "name": "s208-conventional-commit-allows-scoped-breaking",
+  "hook": ".claude/hooks/conventional-commit.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"feat(api)!: drop the v1 endpoints\""
+    }
+  },
+  "expect": {
+    "exit_code": 0
+  }
+}

@@ -23,10 +23,10 @@ bump_counter() {
   dir=$(dirname "$file")
   mkdir -p "$dir" 2>/dev/null || return 0
   # Self-gitignore: state files are transient, never commit
-  [ -f "$dir/.gitignore" ] || printf '*\n!.gitignore\n' >"$dir/.gitignore" 2>/dev/null || true
+  [ -f "$dir/.gitignore" ] || (printf '*\n!.gitignore\n') 2>/dev/null >"$dir/.gitignore" || true
 
   if command -v python3 >/dev/null 2>&1; then
-    python3 - "$file" "$key" <<'PY' 2>/dev/null || true
+    python3 -c '
 import json, os, sys
 f, key = sys.argv[1], sys.argv[2]
 try:
@@ -41,7 +41,7 @@ tmp = f + ".tmp"
 with open(tmp, "w") as fh:
     json.dump(d, fh, indent=2)
 os.replace(tmp, f)
-PY
+' "$file" "$key" 2>/dev/null || true
   fi
   return 0
 }

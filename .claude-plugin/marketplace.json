@@ -1,19 +1,19 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "claude-code-kit",
+  "name": "agentic-code-kit",
   "owner": {
     "name": "tansuasici",
     "url": "https://github.com/tansuasici"
   },
   "metadata": {
-    "description": "Discipline kit that turns Claude Code from eager intern to staff engineer. Hooks, skills, and CLAUDE.md rules for Plan → Confirm → Implement → Verify.",
+    "description": "Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.",
     "version": "1.33.1"
   },
   "plugins": [
     {
-      "name": "claude-code-kit",
+      "name": "agentic-code-kit",
       "source": "./",
-      "description": "Plan → Confirm → Implement → Verify discipline for Claude Code. Tiered session boot, deterministic hooks (quality gate, protect-changes, branch-protect, secret-scan, conventional-commit, loop-detect, and more), 37 user-invocable skills across audit / workflow / meta categories, 6 review agents (code-reviewer, security-reviewer, qa-reviewer, planner, dead-code-remover, devils-advocate), a CLAUDE.md ruleset, lessons-as-memory, ADR decisions, plus the optional wiki and HTML-artifacts modules of the `cck` CLI.",
+      "description": "Plan → Confirm → Implement → Verify discipline for AI coding agents. Tiered session boot, deterministic hooks (quality gate, protect-changes, branch-protect, secret-scan, conventional-commit, loop-detect, and more), 37 user-invocable skills across audit / workflow / meta categories, 6 review agents (code-reviewer, security-reviewer, qa-reviewer, planner, dead-code-remover, devils-advocate), a CLAUDE.md ruleset, lessons-as-memory, ADR decisions, plus the optional wiki and HTML-artifacts modules of the `cck` CLI.",
       "version": "1.33.1",
       "author": {
         "name": "tansuasici",
@@ -30,8 +30,11 @@
         "scope-discipline"
       ],
       "category": "workflow",
-      "homepage": "https://claudecodekit.tansuasici.com",
+      "homepage": "https://agenticcodekit.tansuasici.com",
       "license": "MIT"
     }
-  ]
+  ],
+  "renames": {
+    "claude-code-kit": "agentic-code-kit"
+  }
 }

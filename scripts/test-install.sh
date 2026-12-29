@@ -55,6 +55,17 @@ STMP="$(mktemp -d "${TMPDIR:-/tmp}/cck-strict-test.XXXXXX")"
 GTMP="$(mktemp -d "${TMPDIR:-/tmp}/cck-generic-test.XXXXXX")"
 DTMP="$(mktemp -d "${TMPDIR:-/tmp}/cck-dotnet-test.XXXXXX")"
 XTMP="$(mktemp -d "${TMPDIR:-/tmp}/cck-safety-test.XXXXXX")"
+# A copy of this kit that also knows the made-up "an older kit version" files the
+# upgrade cases plant, the way shipped-hashes.txt knows real ones.
+OLDKIT="$XTMP/oldkit"
+mkdir -p "$OLDKIT/scripts"
+cp -R install.sh uninstall.sh VERSION CLAUDE.md CLAUDE.project.md WIKI.md ARTIFACTS.md agent_docs examples scaffold html-module wiki-module .claude "$OLDKIT/"
+cp scripts/*.sh "$OLDKIT/scripts/" && cp -R scripts/lib "$OLDKIT/scripts/"
+# old_file <project> <rel> <printf format> — plant a file some earlier kit shipped.
+old_file() {
+  printf "$3" > "$1/$2"
+  printf '%s\t%s\n' "$2" "$(hash_of "$1/$2" | cut -c1-16)" >> "$OLDKIT/scripts/lib/shipped-hashes.txt"
+}
 trap 'rm -rf "$TMP" "$STMP" "$GTMP" "$DTMP" "$XTMP"' EXIT
 # Make it look like a Node project so a template auto-detects (node-api),
 # and so we can assert the user's own files survive uninstall.
@@ -166,25 +177,22 @@ GENERIC_LOG=$(cat "$GTMP/.install.log")
 [[ "$GENERIC_LOG" != *"No longer shipped"* ]] && pass "first install doesn't call the project's own test-install.sh a leftover" || fail "first install reported the project's own test-install.sh as a kit leftover"
 
 echo "== upgrade: install from before .kit-baseline, stack added since (TAN-6269) =="
-# Without a baseline a local edit can't be told from an older kit file: changed
-# files are replaced and the previous copies backed up. CLAUDE.md must stay on the
+# Without a baseline, a file some earlier kit shipped is updated and one with a
+# local edit is kept, with the kit's copy beside it. CLAUDE.md must stay on the
 # template it came from even though a package.json now auto-detects as node-api.
 rm -f "$GTMP/.kit-baseline"
 echo '{"name":"late-node","version":"1.0.0"}' > "$GTMP/package.json"
-printf '#!/usr/bin/env bash\n# an older kit version\n' > "$GTMP/.claude/hooks/secret-scan.sh"
-if ( cd "$GTMP" && bash "$KIT_ROOT/install.sh" --local "$KIT_ROOT" --upgrade >"$GTMP/.upgrade.log" 2>&1 ); then
+old_file "$GTMP" .claude/hooks/secret-scan.sh '#!/usr/bin/env bash\n# an older kit version\n'
+echo '# my edit' >> "$GTMP/.claude/hooks/stop-gate.sh"
+if ( cd "$GTMP" && bash "$OLDKIT/install.sh" --local "$OLDKIT" --upgrade >"$GTMP/.upgrade.log" 2>&1 ); then
   pass "upgrade of a pre-baseline install ran clean"
 else
   fail "upgrade of a pre-baseline install failed"; tail -8 "$GTMP/.upgrade.log"
 fi
 cmp -s "$KIT_ROOT/.claude/hooks/secret-scan.sh" "$GTMP/.claude/hooks/secret-scan.sh" \
   && pass "stale hook updated" || fail "stale hook left in place: .claude/hooks/secret-scan.sh"
-BACKUP=$(find "$GTMP/.kit-backup" -type f -name secret-scan.sh 2>/dev/null | head -n 1)
-if [ -n "$BACKUP" ] && grep -q 'an older kit version' "$BACKUP"; then
-  pass "previous copy kept in .kit-backup/"
-else
-  fail "no backup of the replaced hook under .kit-backup/"
-fi
+grep -q 'my edit' "$GTMP/.claude/hooks/stop-gate.sh" && cmp -s "$KIT_ROOT/.claude/hooks/stop-gate.sh" "$GTMP/.claude/hooks/stop-gate.sh.kit-new" \
+  && pass "an edited hook is kept, the kit's copy beside it" || fail "an edited hook was replaced, or has no .kit-new"
 cmp -s "$KIT_ROOT/CLAUDE.md" "$GTMP/CLAUDE.md" \
   && pass "CLAUDE.md stays on the generic template" || fail "upgrade swapped CLAUDE.md for another template"
 grep -q "^#template	generic$" "$GTMP/.kit-baseline" 2>/dev/null \
@@ -440,7 +448,6 @@ cmp -s "$TMP/.map.before" "$TMP/CODEBASE_MAP.md" && pass "CODEBASE_MAP.md untouc
 cmp -s "$TMP/.review.before" "$TMP/REVIEW.md" && pass "REVIEW.md untouched" || fail "upgrade modified REVIEW.md"
 cmp -s "$KIT_ROOT/examples/node-api/CLAUDE.md" "$TMP/CLAUDE.md" \
   && pass "CLAUDE.md still on its node-api template" || fail "CLAUDE.md drifted off its node-api template"
-assert_absent "$TMP/.kit-backup"  # every file had a baseline entry — nothing needed a backup
 SUMMARY=$(upgrade_summary "$TMP/.upgrade2.log")
 [[ "$SUMMARY" == *" 2 updated · "* && "$SUMMARY" == *" 1 kept (local edits) · 1 conflicts"* ]] \
   && pass "summary reports 2 updated · 1 kept · 1 conflict" || fail "summary: ${SUMMARY:-no summary line}"
@@ -501,7 +508,7 @@ done
 [[ "$PREVIEW" == *"Will be removed (1)"* && "$PREVIEW" == *".claude/skills/ship/SKILL.md"* && "$PREVIEW" == *" 1 to remove "* ]] \
   && pass "--diff: the renamed skill's old copy will be removed" || fail "--diff did not plan the removal of the old ship skill"
 if [ -f "$TMP/.claude/skills/ship/SKILL.md" ] && grep -q 'an older kit version' "$TMP/$H1" && [ "$(hash_of "$TMP/.kit-baseline")" = "$BASELINE_BEFORE" ] \
-   && [ ! -e "$TMP/.kit-backup" ] && [ ! -e "$TMP/$H1.kit-new" ]; then
+   && [ ! -e "$TMP/$H1.kit-new" ]; then
   pass "--diff changed nothing in the project"
 else
   fail "--diff modified the project"
@@ -572,16 +579,17 @@ if ! ( cd "$TMP" && bash "$KIT_ROOT/uninstall.sh" --force >"$TMP/.uninstall.log"
   fail "uninstall.sh errored"; tail -8 "$TMP/.uninstall.log"
 fi
 assert_absent "$TMP/CLAUDE.md"
-assert_absent "$TMP/.claude/hooks"
+assert_absent "$TMP/$H1"
+assert_absent "$TMP/.claude/agents"
 assert_absent "$TMP/.kit-manifest"
 assert_absent "$TMP/.kit-baseline"
-# The manifest backstop sweeps kit files the path-based detection misses (e.g.
-# .claude/*.example), so .claude/ is left fully clean — no orphaned kit files.
-assert_absent "$TMP/.claude"
-# the user's own file must survive
+assert_absent "$TMP/.claude/commands.json.example"
+# the user's own file and everything edited along the way must survive
 assert_file "$TMP/package.json"
-# REVIEW.md is never removed (Claude Code's own reviewers read it)
-assert_file "$TMP/REVIEW.md"
+grep -q 'my local tweak' "$TMP/$H2" && grep -q 'my local tweak' "$TMP/$H3" && pass "edited hooks stay" || fail "uninstall removed an edited hook"
+cmp -s "$TMP/.todo.before" "$TMP/tasks/todo.md" && cmp -s "$TMP/.map.before" "$TMP/CODEBASE_MAP.md" && cmp -s "$TMP/.review.before" "$TMP/REVIEW.md" \
+  && pass "edited tasks/todo.md, CODEBASE_MAP.md and REVIEW.md stay" || fail "uninstall removed or changed an edited project file"
+grep -qF "$H2" "$TMP/.uninstall.log" && grep -qF "tasks/todo.md" "$TMP/.uninstall.log" && pass "and are listed" || fail "uninstall doesn't list what it kept"
 
 # --- strict profile: install path is otherwise never exercised (TAN-4689) -----
 echo "== strict profile install =="
@@ -613,9 +621,10 @@ json_valid "$STRICT_SETTINGS" && pass "strict settings.json still valid after up
 
 # --- upgrade safety (TAN-6279): each case gets its own project under $XTMP ----
 # kit <project> <log> [args…] — run this kit's install.sh in <project>.
+SRC="$KIT_ROOT"
 kit() {
   local p="$1" log="$2"; shift 2
-  ( cd "$p" && bash "$KIT_ROOT/install.sh" --local "$KIT_ROOT" "$@" >"$p/$log" 2>&1 < /dev/null )
+  ( cd "$p" && bash "$SRC/install.sh" --local "$SRC" "$@" >"$p/$log" 2>&1 < /dev/null )
 }
 # fresh <project> [args…] — a project with a fresh install of this kit.
 fresh() {
@@ -643,11 +652,10 @@ same_counts() {
 
 echo "== --diff never writes through a symlink (TAN-6279) =="
 # The preview's scratch copy used to keep symlinks, so its upgrade wrote through
-# .claude/hooks into the shared target — replacing an edit, with the backup left
-# in the scratch dir and deleted.
+# .claude/hooks into the shared target, replacing an edit.
 P="$XTMP/linked"; SHARED="$XTMP/shared-hooks"
 fresh "$P"
-rm -f "$P/.kit-baseline"  # an install from before the record: changed files get replaced
+rm -f "$P/.kit-baseline"  # an install from before the record
 mkdir -p "$SHARED" && mv "$P/.claude/hooks/"* "$SHARED/" && rmdir "$P/.claude/hooks" && ln -s "$SHARED" "$P/.claude/hooks"
 echo '# my shared edit' >> "$SHARED/stop-gate.sh"
 SHARED_BEFORE=$(snap "$SHARED"); PROJECT_BEFORE=$(snap "$P")
@@ -675,28 +683,99 @@ else
   pass "--diff plans only the CLAUDE.md update"
 fi
 
-echo "== upgrade: a file with no entry in the record is replaced, with a backup (TAN-6279) =="
-# The project had its own scripts/validate.sh; install skipped the existing
-# scripts/, so .kit-baseline has no entry for it. A file without an entry can be
-# a local edit, an older kit file or the project's own and they can't be told
-# apart, so the kit's version lands and the previous copy is kept and named.
-P="$XTMP/own-script"
-mkdir -p "$P/scripts" && echo 'echo my own validate' > "$P/scripts/validate.sh"
-cp "$P/scripts/validate.sh" "$XTMP/own-validate.sh"
-fresh "$P"
-kit "$P" .diff.log --diff || fail "--diff failed with an own scripts/validate.sh"
-kit "$P" .upgrade.log --upgrade || fail "upgrade failed with an own scripts/validate.sh"
-cmp -s "$KIT_ROOT/scripts/validate.sh" "$P/scripts/validate.sh" && pass "the kit's scripts/validate.sh lands" \
-  || fail "scripts/validate.sh was not updated"
-OWN_BACKUP=$(find "$P/.kit-backup" -type f -name validate.sh 2>/dev/null | head -n 1)
-[ -n "$OWN_BACKUP" ] && cmp -s "$XTMP/own-validate.sh" "$OWN_BACKUP" && pass "the previous copy is in .kit-backup/" \
-  || fail "no backup of the replaced scripts/validate.sh"
-grep -q "the install record doesn't list it; your copy is in .kit-backup/" "$P/.upgrade.log" \
-  && pass "the log names the file and where its copy went" || fail "the log doesn't name the backup"
-same_counts "$P" .diff.log .upgrade.log "a file with no entry in the record"
+echo "== a project's own files: install, upgrade and uninstall leave them alone =="
+# The kit ships files at each of these paths. Whatever was here first is the
+# project's, also where .kit-baseline has no entry for it.
+P="$XTMP/own-files"
+OWN="CLAUDE.md CLAUDE.project.md CODEBASE_MAP.md REVIEW.md VERSION agent_docs/workflow.md agent_docs/project/mission.md scripts/validate.sh scripts/deploy.sh tasks/todo.md tasks/lessons/_index.md .claude/agents/planner.md .claude/hooks/stop-gate.sh .claude/hooks/project/mine.sh .claude/skills/debug/SKILL.md .claude/skills/mine/SKILL.md .claude/settings.json .claude/commands.json.example"
+for f in $OWN; do mkdir -p "$P/$(dirname "$f")"; printf 'my own %s' "$f" > "$P/$f"; done
+printf '{"hooks":{}}' > "$P/.claude/settings.json"
+own_snap() { ( cd "$P" && cksum $OWN ); }
+OWN_BEFORE=$(own_snap)
+# install.sh asks on the terminal before it goes on next to an existing CLAUDE.md.
+( cd "$P" && python3 - "$KIT_ROOT" > "$P/.install.log" 2>&1 <<'PY'
+import os, pty, sys
+kit = sys.argv[1]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", kit + "/install.sh", "--local", kit])
+out = b""
+while True:
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    out += data
+    if b"Continue? (y/N)" in out:
+        os.write(fd, b"y")
+        sys.stdout.write(out.decode(errors="replace")); out = b""
+sys.stdout.write(out.decode(errors="replace"))
+sys.exit(1 if os.waitpid(pid, 0)[1] else 0)
+PY
+) || fail "install failed over a project's own files"
+grep -q 'Continue?' "$P/.install.log" && assert_file "$P/.kit-baseline"
+[ "$(own_snap)" = "$OWN_BEFORE" ] && pass "install keeps every one, byte for byte" || fail "install changed: $(diff <(echo "$OWN_BEFORE") <(own_snap) | tr '\n' ' ')"
+kit "$P" .diff.log --diff || fail "--diff failed over a project's own files"
+kit "$P" .upgrade.log --upgrade || fail "upgrade failed over a project's own files"
+[ "$(own_snap)" = "$OWN_BEFORE" ] && pass "--upgrade keeps every one, byte for byte" || fail "--upgrade changed: $(diff <(echo "$OWN_BEFORE") <(own_snap) | tr '\n' ' ')"
+grep -q "Conflict: agent_docs/workflow.md is not a copy this kit wrote" "$P/.upgrade.log" && cmp -s "$KIT_ROOT/agent_docs/workflow.md" "$P/agent_docs/workflow.md.kit-new" \
+  && pass "it reports them and puts the kit's copy beside" || fail "the upgrade doesn't report agent_docs/workflow.md, or left no .kit-new"
+same_counts "$P" .diff.log .upgrade.log "a project's own files"
+kit "$P" .upgrade-t.log --upgrade --template go || fail "upgrade --template failed"
+[ "$(own_snap)" = "$OWN_BEFORE" ] && cmp -s "$KIT_ROOT/examples/go/CLAUDE.md" "$P/CLAUDE.md.kit-new" \
+  && pass "--template doesn't replace an own CLAUDE.md either" || fail "--upgrade --template changed a project's own file"
 kit "$P" .upgrade2.log --upgrade || fail "second upgrade failed"
-[[ "$(upgrade_counts "$P/.upgrade2.log")" == "0 0 0" ]] && pass "the next upgrade is quiet" \
-  || fail "next upgrade: $(upgrade_counts "$P/.upgrade2.log")"
+[[ "$(upgrade_counts "$P/.upgrade2.log")" == "0 0 0" ]] && pass "the next upgrade is quiet" || fail "next upgrade: $(upgrade_counts "$P/.upgrade2.log")"
+kit "$P" .diff2.log --diff && grep -q "Installed: .*v$(sed 's/ .*//' "$KIT_ROOT/VERSION")" "$P/.diff2.log" && pass "--diff knows the installed version despite the project's own VERSION" || fail "--diff reads the project's VERSION as the kit's"
+snap "$P" > "$XTMP/own.before"
+( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --dry-run ) > "$P/.dry.log" 2>&1
+snap "$P" | cmp -s - "$XTMP/own.before" && pass "uninstall --dry-run removes nothing" || fail "uninstall --dry-run changed the project"
+( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force ) > "$P/.uninstall.log" 2>&1 || fail "uninstall failed"
+[ "$(own_snap)" = "$OWN_BEFORE" ] && pass "uninstall keeps every one, byte for byte" || fail "uninstall changed: $(diff <(echo "$OWN_BEFORE") <(own_snap) | tr '\n' ' ')"
+LEFT=$(cd "$P" && find . -type f ! -name '.*.log' | sed 's|^\./||' | LC_ALL=C sort)
+[ "$LEFT" = "$(printf '%s\n' $OWN | LC_ALL=C sort)" ] && pass "and nothing of the kit's is left" || fail "left behind: $(comm -23 <(echo "$LEFT") <(printf '%s\n' $OWN | LC_ALL=C sort) | tr '\n' ' ')"
+MISSED=""; for f in $OWN; do grep -qF "$f" "$P/.uninstall.log" || MISSED="$MISSED $f"; done
+[ -z "$MISSED" ] && pass "it lists every file it kept" || fail "uninstall doesn't list:$MISSED"
+
+echo "== a project with only its own CLAUDE.md: uninstall touches nothing =="
+P="$XTMP/no-kit"; mkdir -p "$P"; echo 'my rules' > "$P/CLAUDE.md"
+( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force ) > "$XTMP/nokit.log" 2>&1
+[ "$(cat "$P/CLAUDE.md")" = 'my rules' ] && grep -q 'Nothing to remove' "$XTMP/nokit.log" && pass "CLAUDE.md stays" || fail "uninstall touched a project without the kit"
+touch "$P/.kit-manifest"
+! ( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force ) > "$XTMP/nokit.log" 2>&1 && [ -f "$P/CLAUDE.md" ] && grep -q 'install.sh --upgrade' "$XTMP/nokit.log" \
+  && pass "without a record it removes nothing and says what to do" || fail "uninstall went ahead without a record"
+
+echo "== a clean install uninstalls without a trace =="
+for flags in "" "--profile minimal" "--profile strict" "--wiki --html"; do
+  P="$XTMP/clean$(echo "$flags" | tr -d ' -')"
+  fresh "$P" $flags
+  kit "$P" .upgrade.log --upgrade $flags || fail "upgrade failed"
+  ( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force ) > "$XTMP/clean.log" 2>&1 || fail "uninstall failed"
+  rm -f "$P"/.*.log
+  [ -z "$(ls -A "$P")" ] && pass "nothing left (${flags:-standard})" || fail "left behind (${flags:-standard}): $(cd "$P" && find . | head -5 | tr '\n' ' ')"
+done
+
+echo "== uninstall doesn't delete through a link or outside the project =="
+P="$XTMP/un-link"; fresh "$P"
+mkdir -p "$XTMP/shared-agents" && mv "$P/.claude/agents/"* "$XTMP/shared-agents/" && rmdir "$P/.claude/agents" && ln -s "$XTMP/shared-agents" "$P/.claude/agents"
+echo precious > "$XTMP/precious"; printf '%s\t../precious\n' "$(hash_of "$XTMP/precious")" >> "$P/.kit-baseline"
+( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force ) > "$P/.uninstall.log" 2>&1 || fail "uninstall failed"
+[ -f "$XTMP/shared-agents/planner.md" ] && pass "files behind a linked folder stay" || fail "uninstall deleted through .claude/agents"
+[ -f "$XTMP/precious" ] && pass "a record entry outside the project is ignored" || fail "uninstall deleted a file outside the project"
+
+echo "== an install from before .kit-baseline: upgrade first, then uninstall =="
+P="$XTMP/legacy"; SRC="$OLDKIT"; fresh "$P"; rm -f "$P/.kit-baseline"
+old_file "$P" agent_docs/hooks.md '# an older kit version\n'
+old_file "$P" tasks/decisions.md '# an older kit version\n'
+echo '- mine' >> "$P/tasks/todo.md"
+kit "$P" .upgrade.log --upgrade || fail "upgrade failed"
+( cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force ) > "$P/.uninstall.log" 2>&1 || fail "uninstall failed"
+assert_absent "$P/agent_docs"
+assert_absent "$P/tasks/decisions.md"
+grep -q 'mine' "$P/tasks/todo.md" && pass "the edited tasks/todo.md stays" || fail "uninstall removed an edited tasks/todo.md"
+SRC="$KIT_ROOT"
 
 echo "== the stale report never calls the project's own files the kit's (TAN-6279) =="
 # Older installs recorded every existing script and skill in .kit-manifest, so a
@@ -827,8 +906,9 @@ echo "== a plain re-run over an older install doesn't freeze kit files (TAN-6279
 P="$XTMP/rerun-partial"
 fresh "$P"
 rm -f "$P/.kit-baseline"  # an install from before the record
-printf '#!/usr/bin/env bash\n# an older kit version\n' > "$P/.claude/hooks/secret-scan.sh"
-printf '# an older kit version\n' > "$P/agent_docs/hooks.md"
+SRC="$OLDKIT"
+old_file "$P" .claude/hooks/secret-scan.sh '#!/usr/bin/env bash\n# an older kit version\n'
+old_file "$P" agent_docs/hooks.md '# an older kit version\n'
 kit "$P" .rerun.log --profile minimal || fail "a plain re-run failed"
 kit "$P" .upgrade.log --upgrade || fail "the upgrade after the re-run failed"
 cmp -s "$KIT_ROOT/.claude/hooks/secret-scan.sh" "$P/.claude/hooks/secret-scan.sh" \
@@ -845,14 +925,15 @@ echo "== a module the record doesn't list is updated too (TAN-6279) =="
 P="$XTMP/module-cover"
 fresh "$P" --wiki --html
 rm -f "$P/.kit-baseline"
-printf '# an older kit version\n' > "$P/WIKI.md"
-printf '# an older kit version\n' > "$P/ARTIFACTS.md"
+old_file "$P" WIKI.md '# an older kit version\n'
+old_file "$P" ARTIFACTS.md '# an older kit version\n'
 kit "$P" .upgrade1.log --upgrade || fail "the plain upgrade failed"
 kit "$P" .upgrade2.log --upgrade --wiki --html || fail "the module upgrade failed"
 cmp -s "$KIT_ROOT/WIKI.md" "$P/WIKI.md" && cmp -s "$KIT_ROOT/ARTIFACTS.md" "$P/ARTIFACTS.md" \
   && pass "module files are updated" || fail "module files were left behind"
 [ -z "$(find "$P" -maxdepth 1 -name '*.kit-new*')" ] && pass "no .kit-new for them either" \
   || fail "the upgrade wrote .kit-new files for module files"
+SRC="$KIT_ROOT"
 
 echo "== a CLAUDE.md the kit never wrote is never replaced (TAN-6279) =="
 # Claude Code's /init writes a CLAUDE.md whose first line is "# CLAUDE.md" too,
@@ -895,11 +976,14 @@ rm -f "$P/.kit-baseline"
 printf '#!/usr/bin/env bash\n# an older kit version\n' > "$P/.claude/hooks/auto-format.sh"
 mkdir -p "$P/tools" && ln "$P/.claude/hooks/auto-format.sh" "$P/tools/fmt.sh"
 echo '# my edit through tools/fmt.sh' >> "$P/tools/fmt.sh"
+printf '.claude/hooks/auto-format.sh\t%s\n' "$(hash_of "$P/tools/fmt.sh" | cut -c1-16)" >> "$OLDKIT/scripts/lib/shipped-hashes.txt"
+SRC="$OLDKIT"
 kit "$P" .upgrade.log --upgrade || fail "the upgrade failed"
 grep -q 'my edit through tools/fmt.sh' "$P/tools/fmt.sh" && pass "the user's other name for the file keeps its content" \
   || fail "the upgrade wrote through a hard link"
 cmp -s "$KIT_ROOT/.claude/hooks/auto-format.sh" "$P/.claude/hooks/auto-format.sh" && pass "the kit file is updated" \
   || fail "the kit file was left stale"
+SRC="$KIT_ROOT"
 
 echo "== .NET below the root (TAN-6279) =="
 P="$XTMP/dotnet-nested"

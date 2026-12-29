@@ -71,11 +71,13 @@ Then fill in `CODEBASE_MAP.md` with your project's details, fill in the brackets
 curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/uninstall.sh | bash
 ```
 
+It removes a file only while it is still exactly what the kit wrote. Files you wrote or edited stay, and it lists them. An install from before `.kit-baseline` existed needs one `install.sh --upgrade` first, which writes that record.
+
 | Flag | Description |
 |------|-------------|
-| `--dry-run` | Show what would be removed without deleting |
-| `--keep-tasks` | Preserve `tasks/` directory (lessons, decisions, handoffs) |
-| `--keep-project` | Preserve project overlay files (`CLAUDE.project.md`, `REVIEW.md`, `agent_docs/project/`, etc.) |
+| `--dry-run` | Show what would be removed and what stays, without deleting |
+| `--keep-tasks` | Keep `tasks/` whole, also the files you never edited |
+| `--keep-project` | Keep the project overlay files too (`CLAUDE.project.md`, `REVIEW.md`, `agent_docs/project/`, etc.) |
 | `--force` | Remove without confirmation |
 
 Examples:
@@ -573,7 +575,7 @@ The kit separates **kit-managed files** (updated by `--upgrade`) from **project-
 
 Project rules in `CLAUDE.project.md` override kit defaults. Add project-specific docs (offline-first patterns, SignalR conventions, etc.) to `agent_docs/project/` and project-specific hooks to `.claude/hooks/project/`.
 
-The `.kit-manifest` file tracks which files are kit-managed, so upgrades know what to update and what to skip. `.kit-baseline` records the hash of what the kit last installed at each path: `--upgrade` updates a file you haven't touched, keeps one you edited, and when the kit also changed it writes the new version as `<file>.kit-new` for you to merge. Installs from before `.kit-baseline` existed can't tell an edit from an older kit file, so their first upgrade replaces changed files and keeps the previous copies in `.kit-backup/<timestamp>/`. A file at a kit path that `.kit-baseline` doesn't list takes the same route: an older install, a module added since and a file of your own can't be told apart, so the kit's version lands and your copy goes to `.kit-backup/<timestamp>/`, named in the log. `CLAUDE.md` stays on the template it came from — the one `.kit-baseline` records, else the one its first line names, and only when it carries the kit's own sections. A `CLAUDE.md` of your own (one written by `/init`, say) is left alone and reported; so is one whose template can't be told. Pass `--template` to replace it with a stack template.
+The `.kit-manifest` file tracks which files are kit-managed, so upgrades know what to update and what to skip. `.kit-baseline` records the hash of what the kit last installed at each path: `--upgrade` updates a file you haven't touched, keeps one you edited, and when the kit also changed it writes the new version as `<file>.kit-new` for you to merge. A file at a kit path that `.kit-baseline` doesn't list is updated only if it is exactly what an earlier kit version shipped there (`scripts/lib/shipped-hashes.txt` in the kit knows them). Anything else is yours: it stays as it is, and the kit's version lands beside it as `<file>.kit-new`. `CLAUDE.md` stays on the template it came from — the one `.kit-baseline` records, else the one its first line names, and only when it carries the kit's own sections. A `CLAUDE.md` of your own (one written by `/init`, say) is left alone and reported; so is one whose template can't be told. Pass `--template` to get a stack template beside it as `CLAUDE.md.kit-new`.
 
 ## Customization
 

@@ -1,0 +1,206 @@
+# What the kit shipped at each path up to v1.33.1: <path><TAB><first 16 hex digits of each version's sha256>.
+# install.sh uses it to tell an old kit file from the user's own where .kit-baseline has no entry for it.
+# Don't extend it: every version after v1.33.1 records all it writes in .kit-baseline.
+.claude/agents/code-reviewer.md	6b091a77d37da7cd b53b0e54d1358348 da1f7593d928b0df e1fad231d95e3861
+.claude/agents/dead-code-remover.md	172a134570e71aaf 76c9df413fd4b8c9
+.claude/agents/devils-advocate.md	23ddc1e443651b3e
+.claude/agents/planner.md	04c090a104ee4957 a1bab7c08702ab7e be42980fcba1ba36 d113b14b52ea09d3
+.claude/agents/qa-reviewer.md	4ff8cd42287a3cf1 5e63740f4c1206a0 6e729a8018241f3c abb8008ae9599903
+.claude/agents/security-reviewer.md	12a839fc7b10e2aa 3af3d9dee75efc60 3e598f0bdd96f491 415e57345f871f79 9a21df1468064836 9cbb69392e4c8d1e db339d5132b06d93
+.claude/agents/wiki-maintainer.md	7f56dd47e934c49e
+.claude/commands.json.example	5e5c3ed1a640d6db 8807ef245f7263d2 a4ad9cd7ab8fd3e9 b9dda751d109ce53 d46c61e2455f92d7 ef11adb95da25c1f
+.claude/extensions/README.md	888aff8065928627
+.claude/hooks/auto-format.sh	648ab03473fa7c2c 69471d78266bf027
+.claude/hooks/auto-lint.sh	71b8adee03a98a5b ec74f9a7e29e7067
+.claude/hooks/bash-budget.sh	0f12ba6d04f204f2 8bdd473115b9ca82 b70f0c9f0ec335e5
+.claude/hooks/block-dangerous-commands.sh	2bf4f86b5c738db4 8bc87b0f7f78972e 9be9b0998169cf42 c0f912f41cef881e ca449681a63473c8 dd918a39762ca934
+.claude/hooks/branch-protect.sh	3c7bcc023fe9a617 3cd4342c64c306d5 63dc274a3bd6ed8b 8d80f22214f5ab58 9e8bdb545b44f168 bd254ade9f4ed941 c22b994de1a34c4e
+.claude/hooks/commit-gate.sh	7e6e9cc1550a4adb
+.claude/hooks/conventional-commit.sh	0d9606392b5cad86 1b4169e9c19ca5d2 4214627ce4bcd1f3 9d2b1a1f158b4e1e
+.claude/hooks/glob-guidance.sh	2140a8721fa13c6b 25dc34e1ec10bb66 aaa14c54f10a56ab
+.claude/hooks/journal-fold.sh	c0676359c37f99f7 e32c87f46c634f5c ecd6589f133d372a
+.claude/hooks/lib/gate-state.sh	8a450fdf03f99e82 f429e858ff0dafe5
+.claude/hooks/lib/json-parse.sh	00f6f48bf19c7615 5f66f27bf5acf528 682e11801b399595 aba1aa31ac5d5650 f8f64d298e85d122
+.claude/hooks/lib/project-commands.sh	35dc5266c7414559 45a39a5a024f12b6 890590a3db860480 9773be6fd17f4cff c8646402dbbfdcb0 ce4374bdf90d4130
+.claude/hooks/lib/python3.sh	604297f15461d373
+.claude/hooks/lib/redact-secrets.sh	e7dc23ddbd3a0035
+.claude/hooks/lib/roots.sh	be44ce4a183ec7d1
+.claude/hooks/lib/run-with-timeout.sh	8ca541ec556f7052 a7bf2735c6127238
+.claude/hooks/lib/state-counter.sh	c40dbb5e10bcfee7
+.claude/hooks/lib/stop-retry.sh	a4a4503c83d9574e
+.claude/hooks/lib/test-paths.sh	2991f16ca54124fc bdd07a6b9db6537e
+.claude/hooks/lib/test-run-log.sh	121d16e27441104a
+.claude/hooks/loop-detect.sh	1609cf15d56c27d4 41766b73168dca55 668ca37cc6aa2fd5
+.claude/hooks/mcp-gate.sh	4a47690ad06c9d93 c3cd4c0316235fff f180b95ee84af346
+.claude/hooks/next-red-test.sh	6c3bbeb97eb80b19
+.claude/hooks/notify-waiting.sh	81d658b11096168a d1813e2e1dda77ad
+.claude/hooks/project/.gitkeep	e3b0c44298fc1c14
+.claude/hooks/prompt-router.sh	606114c84e53996b 647769613da2adc1 9e2b6914e2263bc0
+.claude/hooks/protect-changes.sh	84fb1f5aa0f202e3 98f392055d424396 9ed0e84c78f2be3a b9d711c750bc966e c5c62eb68de7a4c5 d17a5a342e6220c6 d4699f63eec4bcbb
+.claude/hooks/protect-files.sh	4b6b9cafa9865fb8 4e622ff527e2e3ba 8cfe3424add5e02a cfd6119f764402aa d21d7ead405ae55a
+.claude/hooks/quality-gate.sh	0771cd143b7b30a8 1a9192435d140191 61182fe30c631734 711bd4c96996e4a1 8d8c1c27fc0d2599 a90a08c9d75daa44 eb816ee75e270525 ef2221ac31f4b5ef eff2a1b191551353
+.claude/hooks/read-budget.sh	0d681f237fd665ba 1d1367e75b010009
+.claude/hooks/secret-scan.sh	28b200cdbde439f4 53375b2958d4baef 97fa0b30f0f80c6b
+.claude/hooks/session-end.sh	4a7a6a46ca5a27e9 702da4d0ac704ec7 c97384dad449370b
+.claude/hooks/session-start.sh	0394b77e2d6f133e 0427be049f6f01e2 16916ae7f187bce6 186f4f8dbca09475 229ef384c610d058 281986b0f3940ff1 3dc8b7da7c8e8a0f 51833df95f850e93 5b83019f07cac768 5c61e8a719538e4f 5cb3e753c341986e 6d5eef3c2c2723ed 88e3e37bec983bee d42b5a8b00bd1fe0 dbe92ec4411326d9 ecad80407489f024
+.claude/hooks/skill-compliance.sh	6663576a01f43d5a 914917c5c8363d78 d44d65e58f60d49f
+.claude/hooks/skill-extract-reminder.sh	1e131ebeda7491dc 20c562413e7fb5c2 d34a47f9c4be7add
+.claude/hooks/stop-failure-observe.sh	ac5e7830cce8fbde
+.claude/hooks/stop-gate.sh	1ac67092a7e10ded 232d225329b61ba6 6e57641ebdf4fda8 b69a8d8b1d352214 d7cef42da529b994 e9e7daa11dad3d77 f5da31b545330ea4
+.claude/hooks/subagent-post.sh	74b2a1c72dad8c93
+.claude/hooks/subagent-pre.sh	08e533685757ab28
+.claude/hooks/task-complete-notify.sh	909425bdc96320c5
+.claude/hooks/test-first-gate.sh	57ec2e1de025f656 6420205f47b40284 fa8a230365776eef ff5032ab2057016e
+.claude/hooks/test-first.sh	a546b5c559f15955
+.claude/hooks/test-run.sh	93d9c17f4e9f5e68
+.claude/hooks/tool-failure-observe.sh	e1b627f7428f0ec6
+.claude/hooks/unicode-scan.sh	58c1aee6bc241835 d56fe709ffaf05b2 e4387669ffc3cad3
+.claude/mcp-allowlist.txt.example	6ca4676495e66949
+.claude/settings.json	077892d868506b38 168fa3e708c02bec 50819e4478bb24fd 54890717122be383 55e32503f3c31dbe 5f2fa405a70068fd 7a1253608690db36 87f8ea636a9845d4 899e3ec986b4bcad 9674d6ef3c05cf2d 991c99608f26bf5c 9a2c313edcb3ccb4 a0b65f0d0bb3c85f aae1bb51997817e0 b746411943297380 c4560fa1ef0c49bd c83dcf720ff3b715 f2c6ab57d4f4fd3e f7b3fab1f8ae4eed fdd8f224ffc82f99
+.claude/skills/_shared/blocks/context-gathering.md	77de75844eccffb0
+.claude/skills/_shared/blocks/core-rule.md	7aec104466f0f346 eb4a20efa9095ae7
+.claude/skills/_shared/blocks/default-behavior.md	437859dd661ec983
+.claude/skills/_shared/blocks/inventory-framing.md	f49bfbd0f0dddeca
+.claude/skills/_shared/blocks/mode-detection.md	47ff62d0b31fb425
+.claude/skills/_shared/blocks/plan-first.md	fe8612bfa1b536fa
+.claude/skills/_shared/blocks/preamble.md	6fb0ab2bee666d56 8d46e251b8046973
+.claude/skills/_shared/blocks/report-footer.md	562ce31d7b514dea
+.claude/skills/_shared/blocks/scope-rules.md	0ff5eab6349d5ad5
+.claude/skills/_shared/blocks/security-fp-precedents.md	19a200baff28b544 1d6625e450d6d82d 72ef21f40af7641e
+.claude/skills/_shared/blocks/verification-order.md	a25dbb112f72fbfe
+.claude/skills/_templates/code-quality-audit.tmpl	3529374f795af58e 4cf06083bb17acbe 9c4e79db04b8654b a2746f2c3c59a0ab ab93ee9016c3c375
+.claude/skills/_templates/dead-code-audit.tmpl	0265e934ff647ba5 524592199e955575 a574e7bdb71c0e79
+.claude/skills/_templates/testing-audit.tmpl	85eb8b8336ae381c 8d0316ef0f38fc46 9e13734e16d2b0e9 dd76e0173bb9b838 f16187357635cf1d
+.claude/skills/accessibility-audit/SKILL.md	3551fde1aa6a8b7d 624237007d8087ee 9b393892a3d5fe60
+.claude/skills/architecture-review/SKILL.md	26f6f5b681bd8fee 2a7afcc832f8fce2 8967747bf2d49f8d bef7c9f579651e01 f272a0f877aeb037
+.claude/skills/capabilities/SKILL.md	95b5c07e5d73f821
+.claude/skills/code-quality-audit/SKILL.md	0a2a823d5be9181a 14552d30a9bc56df 1457aa3ab19ea3b2 7f6268857084210a b873274b30cd6826 e481ecb00eca38cc
+.claude/skills/constitution/SKILL.md	2f9bbd1dc71a5d03 3a69f1f602c9b27d df7b90ea02eb3c4d efd549f8c16a0922
+.claude/skills/constitution/templates/intake-questions.md	37472d82dc6d4321
+.claude/skills/constitution/templates/principles-library.yaml	f54b896772d2ddf7 f65be9bcf90d1cb2
+.claude/skills/dead-code-audit/SKILL.md	000dc5b2f84a4753 0380f7ad361dc6a7 3a30246cf84815d5 985efb5b92e7cbdc
+.claude/skills/debug/SKILL.md	852600b9fcb7d532 9a62486c88db694b 9aaac32b0dfe2b27 d3b5d3a815451493 fe45b01426b15ec9
+.claude/skills/debug/references/error-patterns.md	bb58384e6710321d
+.claude/skills/deepening-review/SKILL.md	12ab082295f3eb52 473af0d7d8aaf416 95cb333ddbcc51d4
+.claude/skills/deepening-review/references/dependency-categories.md	f76487669e692ca8
+.claude/skills/deepening-review/references/grilling-protocol.md	c0b7ea963b2f1681
+.claude/skills/dependency-audit/SKILL.md	0b660a80fe920a20 b1c4f269af2d59c5 b7b78c1feb7773e1
+.claude/skills/design-review/SKILL.md	026842776797b8f4 0f703988def2aaf2 2e9ac46ef0624a9f
+.claude/skills/doc-gardening/SKILL.md	010ee41a97fa4aeb c050f17eabede110
+.claude/skills/documentation-audit/SKILL.md	4e2dd1711da05053 79b54cc060ee4361 af1a54307d592237
+.claude/skills/feature-cycle/SKILL.md	cb0a347af49e93f3 cc155dc4c8f01270 f985baee16371b9b
+.claude/skills/harness-init/SKILL.md	938095a7f8d66dad 9f0ae21032cf45bc ca1a42edc5016ef1
+.claude/skills/harness-init/templates/ARCHITECTURE.md	67e1dd6b4b83545b
+.claude/skills/harness-init/templates/DESIGN.md	5812d4d49c8504c4
+.claude/skills/harness-init/templates/PLANS.md	fcb97c0d993fc639
+.claude/skills/harness-init/templates/QUALITY_SCORE.md	336087573f90e6dd
+.claude/skills/harness-init/templates/README.md	599f634d28d39772
+.claude/skills/harness-init/templates/RELIABILITY.md	7aaf28cd597c434f
+.claude/skills/harness-init/templates/design-docs/core-beliefs.md	e2a24cac535c6028
+.claude/skills/harness-init/templates/design-docs/index.md	2cf4ce2353d7c613
+.claude/skills/harness-init/templates/exec-plans/tech-debt-tracker.md	d40bd1e3495058e5
+.claude/skills/harness-init/templates/product-specs/index.md	c252f8e53a72b12b
+.claude/skills/interface-design/SKILL.md	60045facbe53d54b 76aa47e6095c51b3 f71021cd424ba05d
+.claude/skills/lesson-refresh/SKILL.md	6a8c8760a095e3be 6da9ce0d4b4a50e4 8cd23552a29dadf8 b8d59b1fda24250d
+.claude/skills/lesson-resurface/SKILL.md	203feaf1432d84c2 5afa38452b196a0b 822678ffd6fd5707 8fad8dfbc03ad2f0 9bba27e16df3bfcb
+.claude/skills/mcp-audit/SKILL.md	0db30249526a1c04 3fe81bcdd3e59d29 82aa85dd3de6d498 cb71568993d34c00
+.claude/skills/note/SKILL.md	38d36a96e3e3b400 51a03c9b980fea74 6950044a8e5ad120 f58d55a5a065b6f0
+.claude/skills/office-hours/SKILL.md	0a4125cede6672a1 82daa7f5b2b53820 de7d0932d9f18493
+.claude/skills/open-pr/SKILL.md	b9a141a6d414dfcc
+.claude/skills/performance-audit/SKILL.md	23973bfd206f9d64 2fbdd59ff1518a0b a33cd149789bc301 bbb5a1ff570b002a
+.claude/skills/project-health-report/SKILL.md	3b0be8a5648572a6 80f49b9b2371499e e4915cbcb1da2467
+.claude/skills/pulse/SKILL.md	24ad148efa3a36d3 7ef9c03dd7bb0099 8f632f8cf488b0a0
+.claude/skills/quality-audit/SKILL.md	24111149ca0a11f8 8a3179e32e55017d b72d72ae7ff74f58
+.claude/skills/quality-audit/templates/golden-principles.example.yaml	9168f92cea0e8095 d364a085fa826368
+.claude/skills/refactoring-guide/SKILL.md	1efaa521ecc3fb3e 468382bcdac65df8 d3c30908103aec4d db97316df24421c6
+.claude/skills/references-sync/SKILL.md	22413982387b58f4 fde112a10cb7827b
+.claude/skills/references-sync/templates/known-sources.yaml	7399f28f18f32265
+.claude/skills/references-sync/templates/package-fallback.md	273024ba80af4c07
+.claude/skills/references-sync/templates/references-index.md	3e6d45479fcf5a78
+.claude/skills/retro/SKILL.md	3173f050cf70a231 be95e72bd040c7fa ce51f720c23ae931 ddc4a7aaad3bbe20
+.claude/skills/review-pipeline/SKILL.md	0a08f0e18e3a2d71 3b2d969c8241039f 58f8a9f1894e9010 851dcf8a05d08f5d 9214c3638aeb94d0 a7ef640536a2577d bbbc01ddc88e178d cf768b672be5de75 e80710f94aca9ad3 eddb51f01d5e8b40
+.claude/skills/scorecard/SKILL.md	03fe6b076bcfa889 24530d65dd4e3d8e 3e2fb129a45defed c1cbb6ffc9f3d6f0 e8b2afb0667aa62c
+.claude/skills/shape-spec/SKILL.md	1028f1852d97ff18 27d58eae32cbeb07 905c75f60ed6f9c4 d725e0b253a35a61 f88c88d1569a89c7
+.claude/skills/ship/SKILL.md	05fbfecdfbb49ca4 323fe39d3640d40d 56ef727c2a265999 8eb40af1f86de8b8 940c563cabd522a8 9d9daf560651293b c3726b4d34303677
+.claude/skills/skill-extractor/SKILL.md	1001843ac269ddff 9c635e3241ce0f1e a72c69f890964904 db7af887322936af
+.claude/skills/skill-extractor/resources/anti-patterns-template.md	e51955136564a3fe
+.claude/skills/skill-extractor/resources/checklist-template.md	241aa7a31fb55237
+.claude/skills/skill-extractor/resources/patterns-template.md	23a1ab20193837cc
+.claude/skills/skill-extractor/resources/skill-template.md	0179ff245def098b 118fef04cc881d4b
+.claude/skills/skill-generator/SKILL.md	385cd32201c8aa49 639153cb7955ff40 6d9527c7620ddee8
+.claude/skills/tasks-to-linear/SKILL.md	b6085bc9e2b04549
+.claude/skills/tasks-to-linear/templates/linear.config.example.yaml	38934b42df4c86e5
+.claude/skills/tasks-to-linear/templates/report.md.tmpl	6335f9a9cc0d427d
+.claude/skills/testing-audit/SKILL.md	35016561dce704b8 3aea81e88dcd8743 3fd866488386b0d4 7ac2f1c6a688232b 83bb2739d14b3c60 b8a9abbdb66e9229
+.claude/skills/ui-component-builder/SKILL.md	42fda77cc950e584 9f3e1cd84f9354de
+.claude/skills/verification-status/SKILL.md	54086fef381e6145 5dda4342b61fdad5 609dd2b17475a0ae
+.claude/skills/web-read/SKILL.md	89e0ac65291145ab e3d1497cbcbe1bf0
+.claude/skills/wiki-briefing/SKILL.md	180c34299f3ae019
+.claude/skills/wiki-ingest/SKILL.md	2914fe5de290cc26 5911dac11326253b 7a1aac12f1a204fc
+.claude/skills/wiki-lint/SKILL.md	a7c4403f14411a59 f29f641ef0308a11
+ARTIFACTS.md	4175090f32226536 ee1ecff4834fa292 f42dec50747d5181
+CLAUDE.md	028139fb4b4b2d68 0389a96803928ba9 0635983676ad5ae1 0995ac986acfdd17 0a793204d4c39fe1 0a8dbee30fcf198d 0b2809beb547d13a 154c1409d646e0dc 188e263272a16d81 190fdc4e4377872b 196f0e46b61e4da8 1a8ff7f732f48b84 2a494a043f5ce332 2fb4be0c2f31cd4a 39a0b86d82714b97 3def8ac43f2c97fc 451a4c5a6afa4a9e 5329af3d42be31d0 533067d8ae03adf9 54dee3b99803223c 5ddc4a4b5000660d 6000e95cc2b5da55 60acbd0428330a16 6317695f9019907d 6b488e38effc5206 6d7fc748925b15bd 74f9050ac4898a0b 7caa3fc7402b9ac9 842966107a76d222 854026522e1ea241 8c73ed1d54eee2a3 8c7c43f2670f215d 907e4a3247c12a6b 989f942c65177050 a246fa0af6f14a0e a4e17fb5d25df6b6 a7511ed9f5d2d134 bc0ac3ab0dfa5cc6 c9522d678891375a da80717b6b578d3e e0300ab699e7d460 e0fd519d0d784228 e18d2c9a12ba8685 e622c6514296c636 e998808fcdab7c0a ec759a1a4921c361 f9e23807e4d4948e fa4c8548e06727ad fe369a35bd181725 ff08ec6c41585ca8
+CLAUDE.project.md	9cdf4a508221686d
+CODEBASE_MAP.md	094223930cd722d4 0e50a0a775977868 0fd11a290ee5ef41 1183a0ac76d1ccd3 11999f92b22a943e 17b8e8f8f5a3cd25 26aa89a3f2b73fc0 2c42810f55c26782 306fafca9137e7d6 3072525f32b39888 3539304730a7dcd0 37e37abfb78ce39a 3b532c204daca4ec 3c73c82674815d9c 4ec9d1e39c750617 5a43de4f79e31e33 5f6d328fcde38b03 63272aa05cd15d7c 6526ef558525530a 6a9dd437f3d4d5b7 6b443314b163a7fc 7256a6a700ce8ca2 72a37e995e14f868 7e28959e0d6396de 850dae745cd4d61b 9329eeb570479c89 955933e4605a32c3 976a3c324ef05c82 9830d774f1ca9a6c a0e250b65076327b b2316eccd8d8dff7 bd28146ce805c845 bff383af872d8da5 cc178477a3dd3bd1 d7574b431e7029a3 d9ec89c15615dbe7 e031449dd0fe403a e1ab964c16573171 f2df5ac752ee1ca1 f93b14ebd48f31b9 fc3163cedf72938c fe7af3cd9eda53c5
+REVIEW.md	c827a9509282c9b0
+VERSION	0b69779207f0e5e6 0c51e8a0cbff79bf 0ec61506d300cc85 126ad7a8db656fff 1a53b321421e2af1 1ec70cb829c20ee1 23920f51ba62b583 2a982c70adbcdf3c 2c2b6090defa8683 2ca914113b958e5c 300e7b55809e57f9 3074f14528df93b1 38514bd616d3f073 46a72995b60649bf 53dc1865eaf30d19 569d1d7a38b58ca1 5f72d8393a95263f 62a3d1b9c45f8676 696543f101f9b8b2 72578cd425c35287 782675ed02b90744 7ede9a26dc205e1c 8f8d0dc40bf0f527 902164a511508b4f 94827f355677d2ac 95101ad8cc90066a 9661d91407b970d4 9c0f0600f732edce 9e38879d0c436123 a2124bbcfc866342 a6a3e82ca9dcdef7 ad0bcba347717cea ad903045ce0369f5 af887fe469baa740 b4c84f91163e6001 bac73cf67d4837bd bc2d0e6d4d32a285 c5c9e7ee12834e19 d57b132eaf7f9511 dbd42c9df60fba22 de14b5c3fd771b32 e4b8bca3d9154e2d eb80fd88fd7ba5a6 ec50bcdb19fb9b2a f5709ef20c6af271 f57b8379f670719d
+WIKI.md	08c59dc7598bcab3 10b12fbf0a2ee971 3a2d7fa98a1237d6
+agent_docs/architecture-language.md	23cb7fca825abf7a 70236c5e9af74225
+agent_docs/auto-mode.md	11d40f6979bcaca1 7fa8f8d8e472812b 7ff2593c49b01e9c 8a84a5dbd3dc7431 8e99b0f80450bc59 c0d1d656f4f6be80 faa0055ce93f6a0e
+agent_docs/contracts.md	3538e29e5a51c90b 447545f909a6fa6a
+agent_docs/conventions.md	2564948a4420743b 7946606cde5706d4 8d2f99bb7cf94698 8d3344b36ce76298 925f5c7fd92e6ad8 e5ea3e37c3d15e12
+agent_docs/debugging.md	03e9f093a5cb08ec e99936c75025424e f7885a7184f3efa3
+agent_docs/hooks.md	0371addab2aff6d1 1add8fe553e14eb6 25cb49e215a10a17 2d56c52a351e803a 2ea9d61c1f7cf32a 393b3e40b9c0b05c 3e45d75717367f0d 3ef42cc2c70761dd 426e3547f1e825c5 45e46d0574539181 4898cbde91f94ebc 50c5e5cd5bc548d8 5821b4404061bbd8 5980c9d492f234b5 5b6d66f92706b6c8 6adb86cf05f627b6 79da924eef3016f3 7d8d091c05bc1c32 85ce82663f15b106 9cd6e12d592292db c710dcbb59cc61ed d7634caac829cbb0 d82b0db910e78633 e243eb617144bc6f e5ce90047948f623 f6f417ddad05aa40 f865421c0affd368 fcb69d119f8f8081
+agent_docs/project/.gitkeep	e3b0c44298fc1c14
+agent_docs/project/mission.md	233a2360ac0cccee
+agent_docs/project/roadmap.md	430d87b72bef7d9b
+agent_docs/project/tech-stack.md	3cc6961c7c646a50
+agent_docs/prompting.md	a39ac9bac9af119f a92b2dced732bd13
+agent_docs/sandbox.md	c7299cae582de342
+agent_docs/skills.md	1414bdc2bf1be735 254849cb2451d6d6 44e8c345145713e8 53e9deecc76d0b58 6715ef5ed78ff746 a62ad1570a568e27 aca0110953507dd6 c661eadddff55751 c9a6cd21a60227f7 f256336633ef1616
+agent_docs/subagents.md	21a583c48846e3a1 37a24df3938233d0 44705d910b159334 8661a98a19363c50 9a831a80c8169fe5 a5ba451c29a64635
+agent_docs/testing.md	477c11c7d2bd4f3e 610f3cab6fa30742 a64e0f8b1bec9f4d f9fc3b12511a6f4b
+agent_docs/workflow.md	1f56e681aeebc7c3 4757ca103795f1ee 689063ce9cbe4551 6c2eae020e2a10a2 7b95456acdd119a6 a13c20382958d4b1 e060b784914568b8 e07c4d5dad5f1c94 e96ea25e1aaecc7b
+agent_docs/worktrees.md	23ee9d05a92c72f5 36c567c796d2f3e7 3a2d4b2ce9944802
+artifacts/design-system.html	6f9635ac5d04056b
+artifacts/index.html	f2a58d14b149c8dd
+scripts/build-skills.sh	9bbf4770058be121 baf4dd2bb23307e2
+scripts/check-counts.sh	08c8b3a47cc36e33 20d4aed5e97b306c 22d940a9a3818491 2475693d1d36ed05 24cb4dab83e2f771 3346f5e4d0b659bf 3ad9b5b908ba8fd2 4cf284ae36318924 544b9cacec9b6056 6292b2fb3ef9c3f1 64c63bc2790d33a5 6c0dbf452a0caaba 6fb01580ba5bdca0 9a51ef8ecbbadcef 9e18032112954ba9 b3cc841e45264d4e c290479abd13ea31 d0bf44e4db380f7f e7e400037895651f ecaa8ad7dbc0c28a f851d80f46bde5fd
+scripts/check-pipefail-grep.sh	65469f442c2121a8
+scripts/check-scaffold.sh	5aa1f91cfc2da6bd 772050bd4155bc52
+scripts/check-templates.sh	41ee70d477e3c2ee
+scripts/ci-local.sh	409dd0606857a4bf
+scripts/convert.sh	07f57c41251305ad 35fc316d81e5fd5c e27076d79aaab7d2 fe563274958e0223
+scripts/doctor.sh	0004264c6c23518d 0cceb59965a29b37 3578f45ace1f2b18 3c8c0a7a043641f7 54c0a151814ccd1b 55a172508ba9a055 5dbd0d9abf1672c4 6644831d9cbf8552 83fdb35541306ca2 855130b478119f6d 984430bb13f8e9b1 9c58d61b4e428a43 9e03a5527dea3390 a00d7816ebb60157 a3788a17fbd4257e b051e69d2d125a94 b78a6f35eda65411 c03a338e092abd29 cbbfa7da4ddedf6f e612aa6e0208afb8 ecee1f887ab25534
+scripts/gen-agents-md.sh	38afa5af893fa5e6 a32599b5da8ce602 c499de52b6ed2f68
+scripts/gen-plugin-hooks.sh	07b4e82fde779334 987c67956f3cf766
+scripts/gen-skill-docs.sh	5b0a3f5d3a0904b8 a723d2bca6f9b7a4
+scripts/gen-strict-settings.sh	1e11a625a86bcceb 732968ec649e1499 8ccd09830f02969e e2d676f7f22c0e66
+scripts/lesson-graph.sh	8162b0e51b50a712
+scripts/lesson-resurface.sh	10e8d0e0ee3ee8bf c48ac94f5227561f
+scripts/migrate-lessons.sh	08735a81605bb254 cbcff7d320b44a0e
+scripts/note.sh	6c1e21525e45fcba 82ed987091291b9b
+scripts/run-bench.sh	2f86d9b6ddb5efce 3214f67442326c61 414b30e31c596254 44a71266d202f6a9 6143fcfb166678ef 7c299bbd1865e42b 8497c4db02062aac ac6efdf785f668d2 c94bd7035e6fe340 d0d3ff5a67fa93b7
+scripts/statusline.sh	33e3196d6784ab22
+scripts/sync-manifest.sh	1f107da7ab4118b9 246a8f483af9472f 35c90eab8c8e956f 42468cd99c486a02 dfb5ee055c2b99c7
+scripts/test-cli.sh	667f75cf393d4fff ef4c2a9aaeefcd03
+scripts/test-install.sh	0188d02304fa5389 087cf15b2c38d1f6 0db0dc50ae1b5d3a 0dd8436935c91b8e 2a8999994027007b 41421030d3367e80 4755a26331a5b8a3 4e63e4541af96e76 541f571faced439f 5dfbf31b19729b0f 815fca0e9cce4b8e 990e5acf1fb66e7c a13fabf828b48654 b5047087331973f8 c214f9b9036a589d dc3bcfcfb959b1d2 e71bd2346a8eb557 e950c8177a0cf5bb edcb5d4b6a7b2333 f9b1cd76f302f103 fdd2b50e18989682 fed2fd58c8be386e
+scripts/test-other-kit.sh	041d3ac1208ddfc6
+scripts/validate-skills.sh	149dcde58b443362 42e24c59db2f4156 44f751aa3901f01a 87d01fbed90c77fc 93146ce56164b714 c02adbff6c5cc0d9 d475a7837357380f
+scripts/validate.sh	0a9f95979b1c6fb8 e2563eb49db10947
+tasks/decisions.md	1225081db6649924 27c0dcb5840b18f1 33c8678b07a19b0f 342c25108debf1e3 35fc577b1c7031e2 3ca197f5b4e9c520 3da20ee4069ddff8 47142d35dc69a580 671d131797000957 735bf3aa391029b2 775478453bea29c5 a92f8012adb07085 aacc05739c7d4641 ab03b710a879c1bc b66f7eb0ae9d22d2 b9d609614777b2aa bb842a04219468b1 bdc5a65d9f59b163 bdd52642f0c7be90 bfac9dc2ce1a05ef c3608610a4ec9171 c70a9991fcab7484 c9907037cd6448a7 ca0670b0611b0e4e d619b949df46dd71 dd5b31f84acee3cb f191e8fefd986086 fc40a411369ef362 fc6db16cd9ba1f94
+tasks/handoff.md	4e8d77db69169bbf
+tasks/lessons.md	8e51fc149a365e72
+tasks/lessons/2026-04-15-example-tsconfig.md	7dba50daeb46fd01 fde53be76bf6779a
+tasks/lessons/2026-07-08-bsd-gnu-portability.md	0feba4405da8885e
+tasks/lessons/2026-07-08-generated-config-single-source.md	d50badb370e91771
+tasks/lessons/2026-07-08-protect-changes-false-positives.md	a9d659643a91912c
+tasks/lessons/2026-07-08-release-please-eotp.md	fc221e0567ca7a7a
+tasks/lessons/2026-09-11-hook-stderr-invisible.md	7c67029f2ccf157e d2f01f015f10ad8c
+tasks/lessons/2026-09-11-pipefail-quiet-grep.md	56c360078fc88056
+tasks/lessons/_TEMPLATE.md	16c3f08f3be43123 85b452dd25fb4bbe
+tasks/lessons/_index.md	2b1af6c429f3855b a6fd6a9776f5ebf0 ae7e2ba9882dd663 b7060332b89fb44a d6c5437064cc1b37
+tasks/specs/2026-05-22-dfmt-spike/spec.md	743dcbc7a70f5f39
+tasks/todo.md	19cd7335eef5ee1b 320522c834a42a1f 3dee1903e1ea3c6a 4086b4ba0c6578ba 4b3318b0f0477de5 537341b29622804a 56e4e441cef8c0ad 5fd84aa71177b054 656fa1e8ef4084d2 66894ff94f68fd54 6a8960b227d6de97 7bb781c85a3e493b 82a7da3367019c62 8992586f13aa51c5 a5ee85861f206c40 bb65ce9b138e5236 bc0ca411281e35f7 ca63a50badac05b6 d32b722fe4cac23f d5fa026aa0990345 ea0f33cb142faf19 f9caefe0aea816a4 fd26abd1fae5b4aa fd8d264cf450e139
+wiki/index.md	560a83d43fbf5483
+wiki/log.md	a2dc026c51364b6d

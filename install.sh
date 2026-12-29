@@ -35,6 +35,7 @@ MANIFEST_ENTRIES=()
 # an untouched kit file (safe to update) from a locally edited one (kept, reported).
 BASELINE_FILE=".kit-baseline"
 BASELINE_ENTRIES=()
+KNOWN_ENTRIES=()       # kit files found here that no .kit-baseline entry covers
 BASELINE_DROPPED=""  # path prefix whose old records baseline_write leaves out
 KIT_TEMPLATE_USED=""
 TEMPLATE_EXPLICIT=false
@@ -42,10 +43,8 @@ CLAUDE_MD_UNKNOWN=false
 UP_ADDED=0
 UP_UPDATED=0
 UP_UNCHANGED=0
-UP_BACKED_UP=0
 KEPT_FILES=()
 CONFLICT_FILES=()
-BACKUP_DIR=""
 PLAN_DIR=""
 PREVIEW_LOG=""
 
@@ -337,8 +336,7 @@ print_attention() {
 }
 
 # _plan_compare <dest> <plan_dir> — how the upgraded scratch copy differs from
-# the project: add / update / remove / conflict lines, then backups<TAB><count>. A
-# conflict whose kit copy went to <file>.kit-new.<n> (an earlier .kit-new is
+# the project: add / update / remove / conflict lines. A conflict whose kit copy went to <file>.kit-new.<n> (an earlier .kit-new is
 # still there) carries that name as a third field.
 _plan_compare() {
   python3 - "$1" "$2" <<'PY'
@@ -347,17 +345,11 @@ import filecmp, os, re, sys
 dest, plan = sys.argv[1], sys.argv[2]
 BOOKKEEPING = {".kit-baseline", ".kit-manifest", "VERSION"}
 KIT_NEW = re.compile(r"^(.+)\.kit-new(\.[0-9]+)?$")
-backups = 0
 for root, dirs, files in os.walk(plan):
     rel_root = os.path.relpath(root, plan)
-    in_backup = rel_root == ".kit-backup" or rel_root.startswith(".kit-backup" + os.sep)
     for name in sorted(files):
         rel = os.path.normpath(os.path.join(rel_root, name))
         mine = os.path.join(dest, rel)
-        if in_backup:
-            if name != ".gitignore" and not os.path.exists(mine):
-                backups += 1
-            continue
         if rel in BOOKKEEPING:
             continue
         theirs = os.path.join(plan, rel)
@@ -370,17 +362,11 @@ for root, dirs, files in os.walk(plan):
         elif not filecmp.cmp(theirs, mine, shallow=False):
             print("update\t" + rel)
 # A skill the kit renamed: its old files are gone from the upgraded copy.
-try:
-    with open(os.path.join(dest, ".kit-baseline")) as fh:
-        for line in fh:
-            rel = line.rstrip("\n").partition("\t")[2]
-            if (rel.startswith(".claude/skills/") and os.path.isfile(os.path.join(dest, rel))
-                    and not os.path.islink(os.path.join(dest, os.path.dirname(rel)))
-                    and not os.path.lexists(os.path.join(plan, rel))):
-                print("remove\t" + rel)
-except OSError:
-    pass
-print(f"backups\t{backups}")
+for root, dirs, files in os.walk(os.path.join(dest, ".claude", "skills")):
+    for name in sorted(files):
+        rel = os.path.relpath(os.path.join(root, name), dest)
+        if os.path.isfile(os.path.join(dest, rel)) and not os.path.lexists(os.path.join(plan, rel)):
+            print("remove\t" + rel)
 PY
 }
 
@@ -434,7 +420,7 @@ preview_list() {
 # project — so the preview is exactly what the upgrade would do: same code, same
 # decisions. Then what an upgrade can't fix: stale kit files, hook registrations.
 run_diff() {
-  local p f rows log added updated removed conflicts kept kind new n_add n_upd n_rem n_conf n_kept n_back installed latest
+  local p f rows log added updated removed conflicts kept kind new n_add n_upd n_rem n_conf n_kept installed latest
   echo ""
   echo "  Claude Code Kit — Upgrade preview (read-only)"
   echo "  ============================================="
@@ -457,8 +443,9 @@ run_diff() {
   fi
   command -v python3 >/dev/null 2>&1 || error "--diff needs python3 to compare the planned upgrade with your project"
 
-  installed="not installed"; latest="unknown"
-  [ -f "$DEST/VERSION" ] && installed="v$(sed 's/ *#.*//' "$DEST/VERSION" | tr -d '[:space:]')"
+  latest="unknown"
+  installed=$(installed_version)
+  installed="${installed:+v$installed}"; installed="${installed:-not installed}"
   [ -f "$CLONE_DIR/VERSION" ] && latest="v$(sed 's/ *#.*//' "$CLONE_DIR/VERSION" | tr -d '[:space:]')"
   echo -e "  Installed: ${YELLOW}${installed}${NC}   Kit: ${GREEN}${latest}${NC}"
 
@@ -528,7 +515,6 @@ run_diff() {
   added=$(awk -F'\t' '$1 == "add" { print $2 }' <<<"$rows")
   updated=$(awk -F'\t' '$1 == "update" { print $2 }' <<<"$rows")
   removed=$(awk -F'\t' '$1 == "remove" { print $2 }' <<<"$rows")
-  n_back=$(awk -F'\t' '$1 == "backups" { print $2 }' <<<"$rows")
   kept=$(awk '/Kept with your local edits/ { f = 1; next } f && /^ +- / { sub(/^ +- /, ""); print; next } { f = 0 }' <<<"$log")
   conflicts=""
   while IFS=$'\t' read -r kind f new; do
@@ -549,10 +535,6 @@ run_diff() {
   preview_list "-" "$RED" "Will be removed ($n_rem) — a skill the kit renamed; you haven't edited these:" "$removed"
   preview_list "!" "$RED" "Conflicts ($n_conf) — your copy is kept; the kit's copy will be written beside it as <file>.kit-new:" "$conflicts"
   preview_list "=" "$DIM" "Kept ($n_kept) — they carry your own edits and the kit has no newer version, unless noted:" "$kept"
-  if [ "${n_back:-0}" -gt 0 ]; then
-    echo ""
-    echo "  $n_back of these predate the install record — their current copies will be saved to .kit-backup/ first."
-  fi
   if [[ "$log" == *"CLAUDE.md left untouched"* ]]; then
     echo ""
     warn "$(sed -n 's/^\[warn\]  \(CLAUDE.md left untouched.*\)/\1/p' <<<"$log")"
@@ -641,6 +623,7 @@ seed_dir() {
     manifest_add "$label/$basename"
     if [ ! -f "$dest_dir/$basename" ]; then
       cp "$src_file" "$dest_dir/$basename"
+      baseline_record "$src_file" "$label/$basename"
       note_added "$dest_dir/$basename"
       added=$((added + 1))
       ok "Added $label/$basename"
@@ -677,11 +660,73 @@ file_hash() {
   fi
 }
 
+# hash_files — "<sha256><TAB><path>" for the NUL-separated paths on stdin (relative
+# to $DEST), in one go: a process per file takes seconds. Unreadable ones are left out.
+hash_files() {
+  (
+    cd "$DEST" || exit 0
+    if command -v sha256sum >/dev/null 2>&1; then
+      xargs -0 sha256sum
+    elif command -v shasum >/dev/null 2>&1; then
+      xargs -0 shasum -a 256
+    else
+      xargs -0 python3 -c 'import hashlib, sys
+for p in sys.argv[1:]:
+    print(hashlib.sha256(open(p, "rb").read()).hexdigest() + "  " + p)'
+    fi 2>/dev/null
+  ) | awk '{ print substr($0, 1, 64) "\t" substr($0, 67) }' || true
+}
+
 # baseline_lookup <rel> — the hash the kit last installed at <rel>, from the
 # .kit-baseline the previous run left (rewritten only at the end of this run).
+# Without an entry there: the file's own hash if it is one an earlier kit shipped.
 baseline_lookup() {
-  [ -f "$DEST/$BASELINE_FILE" ] || return 0
-  awk -F'\t' -v p="$1" '!/^#/ && $2 == p { print $1; exit }' "$DEST/$BASELINE_FILE"
+  local h=""
+  if [ -f "$DEST/$BASELINE_FILE" ]; then
+    h=$(awk -F'\t' -v p="$1" '!/^#/ && $2 == p { print $1; exit }' "$DEST/$BASELINE_FILE")
+  fi
+  if [ -z "$h" ] && [ "${#KNOWN_ENTRIES[@]}" -gt 0 ]; then
+    h=$(awk -F'\t' -v p="$1" '$2 == p { print $1; exit }' <<<"$(printf '%s\n' "${KNOWN_ENTRIES[@]}")")
+  fi
+  echo "$h"
+}
+
+# find_known_files — fill KNOWN_ENTRIES: files here that .kit-baseline doesn't
+# list but that are byte for byte what some kit up to v1.33.1 shipped at that path
+# (scripts/lib/shipped-hashes.txt). Those installs recorded less than they wrote,
+# or nothing. Anything else without an entry is the user's and is never replaced.
+find_known_files() {
+  local list="$CLONE_DIR/scripts/lib/shipped-hashes.txt" record="$DEST/$BASELINE_FILE" rel hashes h paths=() shipped=()
+  [ -f "$list" ] || return 0
+  [ -f "$record" ] || record=/dev/null
+  while IFS=$'\t' read -r rel hashes; do
+    [ -f "$DEST/$rel" ] || continue
+    # A project's own VERSION can read just like the kit's; only an install says it isn't.
+    if [ "$rel" = VERSION ] && [ ! -f "$DEST/$MANIFEST_FILE" ]; then continue; fi
+    paths+=("$rel")
+    shipped+=("$rel $hashes ")
+  done < <(awk -F'\t' 'FILENAME == ARGV[1] { if (!/^#/) done[$2] = 1; next } !/^#/ && !($1 in done)' "$record" "$list")
+  [ "${#paths[@]}" -gt 0 ] || return 0
+  while IFS=$'\t' read -r h rel; do
+    if [ -n "$h" ]; then KNOWN_ENTRIES+=("$h"$'\t'"$rel"); fi
+  done < <(
+    { printf '%s\n' "${shipped[@]}"; echo; printf '%s\0' "${paths[@]}" | hash_files; } | awk -F'\t' '
+      $0 == "" { got = 1; next }
+      !got { i = index($0, " "); all[substr($0, 1, i - 1)] = all[substr($0, 1, i - 1)] substr($0, i); next }
+      index(all[$2], " " substr($1, 1, 16) " ") { print }'
+  )
+}
+
+# installed_version — the kit version here: from the record, else from VERSION.
+installed_version() {
+  local v=""
+  if [ -f "$DEST/$BASELINE_FILE" ]; then
+    v=$(awk -F'\t' '$1 == "#version" { print $2; exit }' "$DEST/$BASELINE_FILE")
+  fi
+  if [ -z "$v" ] && [ -f "$DEST/$MANIFEST_FILE" ] && [ -f "$DEST/VERSION" ]; then
+    v=$(sed 's/ *#.*//' "$DEST/VERSION" | tr -d '[:space:]')
+  fi
+  echo "$v"
 }
 
 # baseline_template — the template the previous run recorded for CLAUDE.md.
@@ -705,18 +750,6 @@ baseline_record_tree() {
   while IFS= read -r f; do
     baseline_record "$f" "$rel_dir/${f#"$src_dir"/}"
   done < <(find "$src_dir" -type f ! -name .DS_Store)
-}
-
-# backup_file <rel> — copy <rel> into this run's .kit-backup/<UTC stamp>/ before
-# it is overwritten. The .kit-backup/ directory ignores itself in git.
-backup_file() {
-  if [ -z "$BACKUP_DIR" ]; then
-    BACKUP_DIR=".kit-backup/$(date -u +%Y%m%dT%H%M%SZ)"
-    mkdir -p "$DEST/$BACKUP_DIR"
-    [ -f "$DEST/.kit-backup/.gitignore" ] || printf '*\n!.gitignore\n' > "$DEST/.kit-backup/.gitignore"
-  fi
-  mkdir -p "$DEST/$BACKUP_DIR/$(dirname "$1")"
-  cp -p "$DEST/$1" "$DEST/$BACKUP_DIR/$1"
 }
 
 # replace_file <src> <dest> — write <src> over <dest> as a new file: a temp file
@@ -766,22 +799,21 @@ write_kit_new() {
     n=$((n + 1))
   done
   cp "$src" "$DEST/$KIT_NEW"
+  baseline_record "$src" "$KIT_NEW"  # so uninstall can clear it away
 }
 
 # upgrade_file <src> <rel> — bring one kit-managed file up to date:
 #   missing                            → added
 #   local == kit                       → unchanged
-#   no baseline entry (an install from → updated, previous copy backed up: a
-#   before .kit-baseline, a module        local edit, an older kit file and a
-#   added since, a file of your own       file of the user's own can't be told
-#   at a kit path)                        apart, so the copy is kept
+#   no baseline entry, and no earlier  → the user's own (or edited): kept, kit
+#   kit shipped exactly this file         copy → <rel>.kit-new
 #   local == baseline                  → untouched since install → updated
 #   local != baseline, kit == baseline → edited locally, kit unchanged → kept
 #   local != baseline, kit != baseline → conflict: kept, kit copy → <rel>.kit-new
 # A kit copy already waiting in a .kit-new is not written again; the file counts
 # as kept until it's merged. Writes go through replace_file.
 upgrade_file() {
-  local src="$1" rel="$2" dest="$DEST/$2" base src_hash local_hash
+  local src="$1" rel="$2" dest="$DEST/$2" base src_hash local_hash why="has local edits and a kit update"
   if [ ! -f "$dest" ]; then
     mkdir -p "$(dirname "$dest")"
     cp "$src" "$dest"
@@ -798,14 +830,7 @@ upgrade_file() {
   base=$(baseline_lookup "$rel")
   src_hash=$(file_hash "$src")
   local_hash=$(file_hash "$dest")
-  if [ -z "$base" ]; then
-    backup_file "$rel"
-    replace_file "$src" "$dest"
-    baseline_record "$src" "$rel"
-    UP_UPDATED=$((UP_UPDATED + 1))
-    UP_BACKED_UP=$((UP_BACKED_UP + 1))
-    ok "Updated $rel — the install record doesn't list it; your copy is in $BACKUP_DIR/$rel"
-  elif [ "$local_hash" = "$base" ]; then
+  if [ "$local_hash" = "$base" ]; then
     replace_file "$src" "$dest"
     baseline_record "$src" "$rel"
     UP_UPDATED=$((UP_UPDATED + 1))
@@ -814,6 +839,7 @@ upgrade_file() {
     # Baseline entry carries over unchanged (baseline_write keeps old entries).
     KEPT_FILES+=("$rel")
   else
+    if [ -z "$base" ]; then why="is not a copy this kit wrote, so it stays"; fi
     write_kit_new "$src" "$rel"
     # Record the version offered, so the next upgrade stays quiet unless the kit
     # changes this file again.
@@ -822,10 +848,10 @@ upgrade_file() {
       KEPT_FILES+=("$rel (the kit's version is waiting in $KIT_NEW)")
     elif [ "$KIT_NEW" = "$rel.kit-new" ]; then
       CONFLICT_FILES+=("$rel")
-      warn "Conflict: $rel has local edits and a kit update — kit version saved as $KIT_NEW"
+      warn "Conflict: $rel $why — kit version saved as $KIT_NEW"
     else
       CONFLICT_FILES+=("$rel (kit version in $KIT_NEW — an earlier .kit-new is still there)")
-      warn "Conflict: $rel has local edits and a kit update — kit version saved as $KIT_NEW (an earlier $rel.kit-new is still there, not overwritten)"
+      warn "Conflict: $rel $why — kit version saved as $KIT_NEW (an earlier $rel.kit-new is still there, not overwritten)"
     fi
   fi
 }
@@ -928,7 +954,7 @@ installed_template() {
 baseline_write() {
   local old="$DEST/$BASELINE_FILE" tmp template="$KIT_TEMPLATE_USED"
   if [ "$NO_HASH" = true ]; then
-    warn "No sha256 tool found (sha256sum, shasum or python3) — .kit-baseline not written. Install one before --upgrade; the first upgrade then replaces changed kit files and backs up the previous copies."
+    warn "No sha256 tool found (sha256sum, shasum or python3) — .kit-baseline not written. Install one before --upgrade; without that record an upgrade keeps every kit file that changed since, and uninstall.sh removes nothing."
     return 0
   fi
   if [ -z "$template" ]; then
@@ -936,6 +962,7 @@ baseline_write() {
   fi
   tmp=$(mktemp "$DEST/.kit-baseline.XXXXXX" 2>/dev/null) || tmp=$(mktemp)
   {
+    printf '#version\t%s\n' "$KIT_VERSION"
     if [ -n "$template" ]; then
       printf '#template\t%s\n' "$template"
     fi
@@ -944,9 +971,12 @@ baseline_write() {
         printf '%s\n' "${BASELINE_ENTRIES[@]}"
       fi
       if [ -f "$old" ]; then
-        awk -F'\t' -v drop="$BASELINE_DROPPED" '!/^#/ && !(drop != "" && index($2, drop) == 1)' "$old"
+        cat "$old"
       fi
-    } | awk -F'\t' 'NF == 2 && !seen[$2]++' | LC_ALL=C sort -t "$(printf '\t')" -k2,2
+      if [ "${#KNOWN_ENTRIES[@]}" -gt 0 ]; then
+        printf '%s\n' "${KNOWN_ENTRIES[@]}"
+      fi
+    } | awk -F'\t' -v drop="$BASELINE_DROPPED" '!/^#/ && NF == 2 && !(drop != "" && index($2, drop) == 1) && !seen[$2]++' | LC_ALL=C sort -t "$(printf '\t')" -k2,2
   } > "$tmp"
   mv "$tmp" "$DEST/$BASELINE_FILE"
 }
@@ -957,9 +987,6 @@ print_upgrade_summary() {
   local f
   echo ""
   echo -e "  Upgrade summary: ${GREEN}${UP_UPDATED} updated${NC} · ${GREEN}${UP_ADDED} added${NC} · ${UP_UNCHANGED} unchanged · ${YELLOW}${#KEPT_FILES[@]} kept (local edits)${NC} · ${RED}${#CONFLICT_FILES[@]} conflicts${NC}"
-  if [ "$UP_BACKED_UP" -gt 0 ]; then
-    echo "  $UP_BACKED_UP replaced file(s) predate the install record — previous copies are in $BACKUP_DIR/"
-  fi
   if [ "${#CONFLICT_FILES[@]}" -gt 0 ]; then
     echo ""
     warn "Conflicts — your copy is kept and the kit's is beside it. Merge <file>.kit-new into <file>, then delete the .kit-new:"
@@ -1284,6 +1311,8 @@ if [ "$SKILLS_ONLY" = true ]; then
   exit 0
 fi
 
+find_known_files
+
 # On --upgrade an existing CLAUDE.md keeps the template it came from — never one
 # auto-detected from today's tree (a generic install that later gained a
 # package.json would otherwise be swapped for node-api). The template is the one
@@ -1302,9 +1331,9 @@ if [ "$UPGRADE" = true ] && [ "$TEMPLATE_EXPLICIT" = false ] && [ "$PROFILE" != 
         TEMPLATE=$(auto_detect_template "$DEST")  # only picks the map to create
       fi
       if kit_claude_md "$DEST/CLAUDE.md"; then
-        warn "CLAUDE.md left untouched: can't tell which kit template it came from (its first line matches none, and .kit-baseline records none). Pass --template <name> to upgrade it to a stack template, or merge the kit's CLAUDE.md by hand."
+        warn "CLAUDE.md left untouched: can't tell which kit template it came from (its first line matches none, and .kit-baseline records none). Pass --template <name> to get the kit's current version beside it as CLAUDE.md.kit-new."
       else
-        warn "CLAUDE.md left untouched: it has none of the kit's sections, so the kit never wrote it — one from /init or your own. Pass --template <name> to replace it with a kit template (your copy is backed up first)."
+        warn "CLAUDE.md left untouched: it has none of the kit's sections, so the kit never wrote it — one from /init or your own. Pass --template <name> to get the kit's version beside it as CLAUDE.md.kit-new."
       fi
     fi
   else
@@ -1333,9 +1362,15 @@ else
   info "Using generic template"
 fi
 
-# Copy VERSION file (always, all profiles)
-cp "$CLONE_DIR/VERSION" "$DEST/VERSION"
-manifest_add "VERSION"
+# VERSION file (all profiles) — unless the project has one of its own there. The
+# record names the kit version either way.
+if [ ! -e "$DEST/VERSION" ] || { [ -n "$(baseline_lookup VERSION)" ] && [ "$(file_hash "$DEST/VERSION")" = "$(baseline_lookup VERSION)" ]; }; then
+  cp "$CLONE_DIR/VERSION" "$DEST/VERSION"
+  baseline_record "$CLONE_DIR/VERSION" "VERSION"
+  manifest_add "VERSION"
+else
+  info "Kept the project's own VERSION file"
+fi
 
 # --- Profile: standard and strict get docs, tasks, scripts ---
 if [ "$PROFILE" != "minimal" ]; then
@@ -1361,6 +1396,7 @@ if [ "$PROFILE" != "minimal" ]; then
   manifest_add "CODEBASE_MAP.md"
   if [ ! -f "$DEST/CODEBASE_MAP.md" ]; then
     cp "$SRC_MAP" "$DEST/CODEBASE_MAP.md"
+    baseline_record "$SRC_MAP" "CODEBASE_MAP.md"
     note_added "$DEST/CODEBASE_MAP.md"
     ok "Created CODEBASE_MAP.md"
   else
@@ -1371,6 +1407,7 @@ if [ "$PROFILE" != "minimal" ]; then
   if [ ! -f "$DEST/CLAUDE.project.md" ]; then
     if [ -f "$CLONE_DIR/CLAUDE.project.md" ]; then
       cp "$CLONE_DIR/CLAUDE.project.md" "$DEST/CLAUDE.project.md"
+      baseline_record "$CLONE_DIR/CLAUDE.project.md" "CLAUDE.project.md"
       note_added "$DEST/CLAUDE.project.md"
       ok "Created CLAUDE.project.md (project overlay — customize for your project)"
     fi
@@ -1387,8 +1424,8 @@ if [ "$PROFILE" != "minimal" ]; then
     for f in "$CLONE_DIR/agent_docs/"*.md; do
       [ -f "$f" ] || continue
       manifest_add "agent_docs/$(basename "$f")"
-      baseline_record "$f" "agent_docs/$(basename "$f")"
     done
+    baseline_record_tree "$CLONE_DIR/agent_docs" "agent_docs"
   elif [ "$UPGRADE" = true ]; then
     upgrade_dir "$CLONE_DIR/agent_docs" "$DEST/agent_docs" "*.md" "agent_docs"
   else
@@ -1406,6 +1443,7 @@ if [ "$PROFILE" != "minimal" ]; then
   if [ ! -f "$DEST/REVIEW.md" ]; then
     if [ -f "$CLONE_DIR/scaffold/REVIEW.md" ]; then
       cp "$CLONE_DIR/scaffold/REVIEW.md" "$DEST/REVIEW.md"
+      baseline_record "$CLONE_DIR/scaffold/REVIEW.md" "REVIEW.md"
       note_added "$DEST/REVIEW.md"
       ok "Created REVIEW.md — reviewers read it now: fill in the [brackets], or delete it (re-created only while missing)"
     fi
@@ -1425,6 +1463,7 @@ if [ "$PROFILE" != "minimal" ]; then
   # hands every new project someone else's project state.
   if [ ! -d "$DEST/tasks" ]; then
     cp -r "$CLONE_DIR/scaffold/tasks" "$DEST/tasks"
+    baseline_record_tree "$CLONE_DIR/scaffold/tasks" "tasks"
     note_added "$DEST/tasks"
     ok "Created tasks/"
     for f in "$DEST/tasks/"*.md; do
@@ -1457,6 +1496,7 @@ if [ "$PROFILE" != "minimal" ]; then
     for f in "$CLONE_DIR/scaffold/tasks/lessons/"*.md; do
       [ -f "$f" ] || continue
       cp "$f" "$DEST/tasks/lessons/$(basename "$f")"
+      baseline_record "$f" "tasks/lessons/$(basename "$f")"
       note_added "$DEST/tasks/lessons/$(basename "$f")"
       manifest_add "tasks/lessons/$(basename "$f")"
     done
@@ -1470,6 +1510,7 @@ if [ "$PROFILE" != "minimal" ]; then
       manifest_add "tasks/lessons/$basename"
       if [ ! -f "$DEST/tasks/lessons/$basename" ]; then
         cp "$f" "$DEST/tasks/lessons/$basename"
+        baseline_record "$f" "tasks/lessons/$basename"
         note_added "$DEST/tasks/lessons/$basename"
         ok "Added tasks/lessons/$basename"
       fi
@@ -1698,7 +1739,7 @@ if [ -f "$CLONE_DIR/.claude/mcp-allowlist.txt.example" ]; then
   manifest_add ".claude/mcp-allowlist.txt.example"
   if [ "$UPGRADE" = true ]; then
     upgrade_file "$CLONE_DIR/.claude/mcp-allowlist.txt.example" ".claude/mcp-allowlist.txt.example"
-  else
+  elif [ ! -f "$DEST/.claude/mcp-allowlist.txt.example" ]; then
     cp "$CLONE_DIR/.claude/mcp-allowlist.txt.example" "$DEST/.claude/mcp-allowlist.txt.example"
     baseline_record "$CLONE_DIR/.claude/mcp-allowlist.txt.example" ".claude/mcp-allowlist.txt.example"
   fi
@@ -1710,7 +1751,7 @@ if [ -f "$CLONE_DIR/.claude/commands.json.example" ]; then
   manifest_add ".claude/commands.json.example"
   if [ "$UPGRADE" = true ]; then
     upgrade_file "$CLONE_DIR/.claude/commands.json.example" ".claude/commands.json.example"
-  else
+  elif [ ! -f "$DEST/.claude/commands.json.example" ]; then
     cp "$CLONE_DIR/.claude/commands.json.example" "$DEST/.claude/commands.json.example"
     baseline_record "$CLONE_DIR/.claude/commands.json.example" ".claude/commands.json.example"
   fi
@@ -1741,6 +1782,8 @@ if [ "$WIKI" = true ] && [ "$PROFILE" != "minimal" ]; then
     mkdir -p "$DEST/wiki/summaries" "$DEST/wiki/entities" "$DEST/wiki/concepts"
     create_wiki_index "$DEST/wiki/index.md"
     create_wiki_log "$DEST/wiki/log.md"
+    baseline_record "$DEST/wiki/index.md" "wiki/index.md"
+    baseline_record "$DEST/wiki/log.md" "wiki/log.md"
     note_added "$DEST/wiki/index.md" "$DEST/wiki/log.md"
     ok "Created wiki/ (Claude-maintained knowledge base)"
   else
@@ -1748,10 +1791,12 @@ if [ "$WIKI" = true ] && [ "$PROFILE" != "minimal" ]; then
     mkdir -p "$DEST/wiki/summaries" "$DEST/wiki/entities" "$DEST/wiki/concepts"
     if [ ! -f "$DEST/wiki/index.md" ]; then
       create_wiki_index "$DEST/wiki/index.md"
+      baseline_record "$DEST/wiki/index.md" "wiki/index.md"
       note_added "$DEST/wiki/index.md"
     fi
     if [ ! -f "$DEST/wiki/log.md" ]; then
       create_wiki_log "$DEST/wiki/log.md"
+      baseline_record "$DEST/wiki/log.md" "wiki/log.md"
       note_added "$DEST/wiki/log.md"
     fi
   fi
@@ -1808,6 +1853,7 @@ if [ "$HTML" = true ] && [ "$PROFILE" != "minimal" ]; then
     mkdir -p "$DEST/artifacts"
     cp "$CLONE_DIR/html-module/templates/design-system.html" "$DEST/artifacts/design-system.html"
     cp "$CLONE_DIR/html-module/templates/index.html" "$DEST/artifacts/index.html"
+    baseline_record_tree "$CLONE_DIR/html-module/templates" "artifacts"
     note_added "$DEST/artifacts"
     ok "Created artifacts/ (design-system.html + index.html)"
   else
@@ -1815,6 +1861,7 @@ if [ "$HTML" = true ] && [ "$PROFILE" != "minimal" ]; then
     for f in design-system.html index.html; do
       if [ ! -f "$DEST/artifacts/$f" ]; then
         cp "$CLONE_DIR/html-module/templates/$f" "$DEST/artifacts/$f"
+        baseline_record "$CLONE_DIR/html-module/templates/$f" "artifacts/$f"
         note_added "$DEST/artifacts/$f"
       fi
     done

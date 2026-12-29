@@ -51,6 +51,7 @@
     ".claude/mcp-allowlist.txt.example",
     "scaffold/",
     "scripts/lib/manifest.sh",
+    "scripts/lib/shipped-hashes.txt",
     "scripts/lib/skills-only.sed",
     "scripts/lib/skills-only.sh",
     "scripts/convert.sh",

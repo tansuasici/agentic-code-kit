@@ -7,6 +7,7 @@
 #   npx claude-code-kit init --upgrade          # Upgrade existing installation
 #   npx claude-code-kit init --profile strict   # Install with strict profile
 #   npx claude-code-kit init --template nextjs  # Install with stack template
+#   npx claude-code-kit init --skills-only      # Only the skills, for Codex, Antigravity, ...
 #   npx claude-code-kit doctor                  # Health check
 #   npx claude-code-kit convert [target]        # Export to other formats (or `import`)
 #   npx claude-code-kit generate agents-md      # Generate AGENTS.md
@@ -33,12 +34,15 @@ Init options:
   --upgrade              Upgrade existing installation
   --profile <name>       Installation profile (minimal|standard|strict)
   --template <name>      Stack template (nextjs|node-api|python-fastapi|go|rust|django|dotnet)
+  --skills-only          Only the skills, for other agents (Codex, Antigravity): writes .agents/ and nothing else.
+                         Combine with --upgrade, --dry-run or --uninstall
   --dest <path>          Target directory (default: current directory)
 
 Examples:
   npx claude-code-kit init
   npx claude-code-kit init --profile strict --template nextjs
   npx claude-code-kit init --upgrade
+  npx claude-code-kit init --skills-only
   npx claude-code-kit doctor
 USAGE
 }
@@ -84,7 +88,7 @@ case "$CMD" in
   convert)
     shift
     if [ -f "./scripts/convert.sh" ]; then
-      bash ./scripts/convert.sh "${1:-all}"
+      bash ./scripts/convert.sh "$@"
     else
       echo "Error: convert.sh not found. Run 'claude-code-kit init' first."
       exit 1
@@ -96,7 +100,8 @@ case "$CMD" in
     case "$TARGET" in
       agents-md)
         if [ -f "./scripts/gen-agents-md.sh" ]; then
-          bash ./scripts/gen-agents-md.sh .
+          shift
+          bash ./scripts/gen-agents-md.sh . "$@"
         else
           echo "Error: gen-agents-md.sh not found. Run 'claude-code-kit init' first."
           exit 1

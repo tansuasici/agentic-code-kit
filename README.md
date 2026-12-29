@@ -112,10 +112,35 @@ Hooks only run from the folder the session opened in. A session opened at the re
 
 A copy of one of those kits from before this check doesn't stop: its `install.sh` or `uninstall.sh` still replaces or deletes this kit's files.
 
+`--skills-only` (next section) is the exception: it has its own folders, so it installs next to any of these kits.
+
+### Skills only, for Codex, Antigravity and other agents
+
+Installs the kit's skills without the rest of the kit, for agents that read `.agents/skills/`. The project doesn't need Claude Code or a full install:
+
+```bash
+npx @tansuasici/claude-code-kit init --skills-only
+# or
+curl -fsSL https://raw.githubusercontent.com/tansuasici/claude-code-kit/main/install.sh | bash -s -- --skills-only
+```
+
+It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and agent briefs the skills read) and nothing else: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/` and `tasks/` stay as they are.
+
+| Add | To |
+|-----|----|
+| `--dry-run` | See what would change, without changing it |
+| `--upgrade` | Update the skills to this kit version |
+| `--uninstall` | Remove what this install wrote |
+
+`.agents/kits/code-kit/manifest` records a checksum for every file. A file you edited is never overwritten or removed, and a skill folder that is already there under the same name, yours or another kit's, is skipped with a warning.
+
+Seven skills are left out because they need Claude Code's hooks or the full install: `capabilities`, `lesson-refresh`, `lesson-resurface`, `mcp-audit`, `note`, `scorecard` and `verification-status`.
+
 ### npx CLI commands
 
 ```bash
 npx @tansuasici/claude-code-kit init              # Install kit
+npx @tansuasici/claude-code-kit init --skills-only  # Only the skills, in .agents/ (Codex, Antigravity, ...)
 npx @tansuasici/claude-code-kit doctor            # Check installation health
 npx @tansuasici/claude-code-kit skills            # List available /skill commands
 npx @tansuasici/claude-code-kit convert all       # Export to Cursor/Windsurf/Aider/AGENTS.md + .agents/skills
@@ -261,7 +286,7 @@ See `agent_docs/hooks.md` for how to enable the opt-in hooks and write your own.
 
 ### KitBench — hooks are tested
 
-The hooks above aren't documentation, they're a contract. The kit ships [`bench/`](bench/README.md): a reproducible eval harness with 205 scenarios covering every blocking hook plus regression tests for past bugs (composer.lock slip-through, `EXIT_CODE=$?` after `|| true`, `.github/workflows/ci.yml` basename-with-slash miss, word-boundary regex rejecting "authentication", stale quality-gate verdict blocking a fresh session). Run it any time with `./scripts/run-bench.sh`; CI runs it on every PR.
+The hooks above aren't documentation, they're a contract. The kit ships [`bench/`](bench/README.md): a reproducible eval harness with 206 scenarios covering every blocking hook plus regression tests for past bugs (composer.lock slip-through, `EXIT_CODE=$?` after `|| true`, `.github/workflows/ci.yml` basename-with-slash miss, word-boundary regex rejecting "authentication", stale quality-gate verdict blocking a fresh session). Run it any time with `./scripts/run-bench.sh`; CI runs it on every PR.
 
 ```text
 KitBench
@@ -271,7 +296,7 @@ KitBench
   s03-protect-changes-blocks-package-json           PASS
   ...                                               PASS
 ========================================
-  205/205 PASS  0 FAIL
+  206/206 PASS  0 FAIL
 ```
 
 ## Auto Mode
@@ -376,7 +401,7 @@ Installed into your project's `scripts/`:
 | `./scripts/validate.sh` | Checks `CODEBASE_MAP.md` for unfilled placeholders |
 | `./scripts/statusline.sh` | Terminal status line showing model, branch, context %, cost |
 | `./scripts/convert.sh` | Exports the kit to Cursor, Windsurf, Aider, AGENTS.md, and `.agents/skills` (Codex/Zed/Amp); `convert.sh codex` bundles AGENTS.md + skills; `convert.sh import` pulls other tools' rules in for review |
-| `./scripts/gen-agents-md.sh` | Generates cross-tool AGENTS.md from project sources |
+| `./scripts/gen-agents-md.sh` | Generates cross-tool AGENTS.md from project sources. Stops if the project has an AGENTS.md the kit didn't generate; `--force` replaces it |
 | `./scripts/validate-skills.sh` | Validates skill directory structure |
 | `./scripts/migrate-lessons.sh` | One-time migration from legacy `tasks/lessons.md` to per-file `tasks/lessons/` structure |
 | `./scripts/lesson-resurface.sh` | Backs `/lesson-resurface` — returns dormant-lesson pointers matched by topic |
@@ -403,9 +428,9 @@ sonnet-4.5 | feat/search | ████████░░ 78% | $1.24
 
 **AGENTS.md Export** — Generate a cross-tool [AGENTS.md](https://agents.md/) file from your project configuration. Compatible with GitHub Copilot, OpenAI Codex, Cursor, Google Jules, and Aider. Source of truth remains `CLAUDE.md` — AGENTS.md is a one-way derived output.
 
-**Cross-tool Skills Export** — `convert.sh skills` mirrors the kit's skills into `.agents/skills/<name>/SKILL.md`, the shared Agent Skills location that **Codex, Zed, and Amp** all read (the Claude-only `user-invocable` key is stripped). `convert.sh codex` exports the discipline (as AGENTS.md rules) plus those skills in one step.
+**Cross-tool Skills Export** — `convert.sh skills` mirrors the kit's skills into `.agents/skills/<name>/SKILL.md`, the shared Agent Skills location that **Codex, Zed, and Amp** all read (the Claude-only `user-invocable` key is stripped). A folder there that the script didn't create is left alone, with a warning. The skills keep pointing at the full install's files; for a project without one, use `--skills-only`. `convert.sh codex` exports the discipline (as AGENTS.md rules) plus those skills in one step.
 
-**One-time Rules Import** — adopting the kit on a project that already has Cursor/Windsurf/Copilot/Aider/AGENTS.md rules? `convert.sh import` collects them into `tasks/imported-rules.md` (frontmatter stripped, the kit's own generated exports skipped) for you to review and curate into `CLAUDE.project.md`. It never auto-edits your overlay. The kit's deterministic **hooks do not port** to Codex — its repo-local hooks are unreliable ([openai/codex#17532](https://github.com/openai/codex/issues/17532)) and the kit's hooks parse Claude Code's hook-JSON schema — so the discipline reaches Codex as rules, but the automatic enforcement stays Claude-Code-only.
+**One-time Rules Import** — adopting the kit on a project that already has Cursor/Windsurf/Copilot/Aider/AGENTS.md rules? `convert.sh import` collects them into `tasks/imported-rules.md` (frontmatter stripped, the kit's own generated exports skipped) for you to review and curate into `CLAUDE.project.md`. It never auto-edits your overlay. The kit's **hooks are not exported** to Codex. Codex has [hooks of its own](https://learn.chatgpt.com/docs/hooks), which run in trusted projects once you have reviewed each one, but the kit's are written for Claude Code's payload and `.claude/` layout. So the discipline reaches Codex as rules, and the automatic enforcement stays in Claude Code.
 
 **Test-First** — "Done" means the tests are green, not that the agent stopped typing. `test-first` flags a source file edited with no test behind it. Declare `test-file` in `.claude/commands.json` (with a `{file}` placeholder) and `test-run` runs that one test after each edit, keeping its red→green history — a test whose first run was already green is called out, because nobody ever watched it fail. Two doors read that history: Stop (`test-first-gate`) and `git commit` (`commit-gate` — a check-in never carries a known-red bar). And when a session does end on red — the deliberate failing test left as tomorrow's starting point — `next-red-test` writes that test and the command that re-runs it into the handoff. Advisory by default; `--profile strict` turns both doors into blocks, and `SKIP_TEST_FIRST=1` is the escape for a refactor or a spike.
 
@@ -567,7 +592,7 @@ Before opening a PR, run the same checks CI does. Each npm script is a thin alia
 
 | Command | What it runs |
 |---------|--------------|
-| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another Claude kit) + `test-cli.sh` (npx entry point) |
+| `npm test` | `run-bench.sh` (KitBench hook scenarios) + `test-install.sh` (install → upgrade → uninstall smoke test) + `test-other-kit.sh` (refusing a folder with another Claude kit) + `test-skills-only.sh` (`--skills-only`) + `test-cli.sh` (npx entry point) |
 | `npm run bench` | KitBench only |
 | `npm run test:install` | Install/upgrade/uninstall smoke test only |
 | `npm run test:other-kit` | Refusal next to another Claude kit only |
@@ -584,6 +609,7 @@ The kit's own maintenance scripts stay in this repo — `install.sh` doesn't cop
 | `./scripts/run-bench.sh` | Runs KitBench — every hook scenario in `bench/scenarios/` (CI runs this on each PR) |
 | `./scripts/test-install.sh` | Smoke-tests install → upgrade → uninstall on a throwaway project (CI runs this on ubuntu + macOS) |
 | `./scripts/test-other-kit.sh` | Checks that `install.sh` and `uninstall.sh` refuse a folder with another Claude kit (CI runs this on ubuntu + macOS) |
+| `./scripts/test-skills-only.sh` | Checks `--skills-only`: what it writes, broken paths, upgrade, uninstall, name clashes (CI runs this on ubuntu + macOS) |
 | `./scripts/test-cli.sh` | Smoke-tests `bin/cli.sh` subcommands — the npx entry point (CI runs this on ubuntu + macOS) |
 | `./scripts/sync-manifest.sh` | Regenerates `.kit-manifest`; `--check` fails CI when it's stale |
 | `./scripts/gen-strict-settings.sh` | Regenerates `.claude/settings.strict.json` from `settings.json` + the strict delta; `--check` fails CI when it's stale |

@@ -23,10 +23,11 @@
     "cck": "bin/claude-code-kit.js"
   },
   "scripts": {
-    "test": "npm run bench && npm run test:install && npm run test:other-kit && npm run test:cli",
+    "test": "npm run bench && npm run test:install && npm run test:other-kit && npm run test:skills-only && npm run test:cli",
     "bench": "bash scripts/run-bench.sh",
     "test:install": "bash scripts/test-install.sh",
     "test:other-kit": "bash scripts/test-other-kit.sh",
+    "test:skills-only": "bash scripts/test-skills-only.sh",
     "test:cli": "bash scripts/test-cli.sh",
     "lint:skills": "bash scripts/validate-skills.sh",
     "check:manifest": "bash scripts/sync-manifest.sh --check",
@@ -50,6 +51,8 @@
     ".claude/mcp-allowlist.txt.example",
     "scaffold/",
     "scripts/lib/manifest.sh",
+    "scripts/lib/skills-only.sed",
+    "scripts/lib/skills-only.sh",
     "scripts/convert.sh",
     "scripts/doctor.sh",
     "scripts/gen-agents-md.sh",

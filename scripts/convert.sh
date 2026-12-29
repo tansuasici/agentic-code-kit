@@ -29,15 +29,19 @@
 # tools also read natively. Single source of truth: gen-agents-md.sh output.
 # All outputs are generated; regenerate, don't hand-edit.
 #
-# NOTE on Codex hooks: the kit's deterministic hook layer does NOT port to Codex.
-# Codex repo-local hooks are unreliable (openai/codex#17532) and the kit's hooks
-# parse Claude Code's hook-JSON schema, which Codex does not emit. The discipline
-# those hooks enforce still reaches Codex as AGENTS.md rules — only the automatic
-# enforcement is Claude-Code-only.
+# NOTE on Codex hooks: this script does not export the kit's hooks. Codex has
+# hooks of its own (https://learn.chatgpt.com/docs/hooks): a project declares them
+# in .codex/hooks.json or .codex/config.toml, with similar event names and exit
+# code 2 to block. They load only in a trusted project, and each one runs only
+# after the user has reviewed and trusted it (/hooks). The kit's hooks are written
+# for Claude Code's payload and .claude/ layout: Codex reports a file edit as
+# `apply_patch`, not Edit/Write with a file_path, so they would need adapting.
+# The discipline they enforce still reaches Codex as AGENTS.md rules.
 #
 # Usage:
 #   ./scripts/convert.sh            # all targets (cursor, windsurf, aider, skills, AGENTS.md)
 #   ./scripts/convert.sh cursor     # one export target: cursor|windsurf|aider|agents-md|skills|codex
+#   ./scripts/convert.sh --force    # also replace an AGENTS.md the kit didn't generate
 #   ./scripts/convert.sh import     # one-time: import other tools' rules → tasks/imported-rules.md
 #
 
@@ -105,8 +109,19 @@ sweep_generated() {
 # caps) and single-source (no drift). build_discipline also (re)freshes AGENTS.md
 # itself — the universal cross-tool file.
 DISCIPLINE=""
+FORCE=false
+
+# gen-agents-md.sh stops at an AGENTS.md the kit didn't generate; --force passes on.
+gen_agents_md() {
+  if [ "$FORCE" = true ]; then
+    "$SCRIPT_DIR/gen-agents-md.sh" . --force
+  else
+    "$SCRIPT_DIR/gen-agents-md.sh" .
+  fi
+}
+
 build_discipline() {
-  "$SCRIPT_DIR/gen-agents-md.sh" . >/dev/null
+  gen_agents_md >/dev/null
   DISCIPLINE=$(awk '
     /^## (Workflow|Protected Changes|Code Conventions)/ { p=1; print; next }
     /^## / { p=0 }
@@ -219,7 +234,8 @@ convert_aider() {
 # this layout. We drop the Claude-specific `user-invocable:` frontmatter key and
 # keep name/description (the cross-tool spec). Previously-generated skill dirs are
 # swept by marker (.cck-generated) so removed/renamed skills don't linger;
-# user-authored skills in .agents/skills (without the marker) are left untouched.
+# skills in .agents/skills without the marker belong to the user (or to another
+# kit) and are left untouched, also when they share a kit skill's name.
 convert_skills() {
   local outdir=".agents/skills"
   mkdir -p "$outdir"
@@ -227,15 +243,20 @@ convert_skills() {
   local d
   for d in "$outdir"/*/; do
     [ -d "$d" ] || continue
+    [ -L "${d%/}" ] && continue   # rm -rf would empty the folder it points to
     [ -f "${d}.cck-generated" ] && rm -rf "$d"
   done
 
-  local count=0 skill name dest
+  local count=0 skill name dest skipped=()
   for skill in "$SKILLS_DIR"/*/; do
     [ -f "${skill}SKILL.md" ] || continue
     name=$(basename "$skill")
     case "$name" in _*) continue ;; esac   # skip _shared / _templates meta dirs
     dest="$outdir/$name"
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+      skipped+=("$name")
+      continue
+    fi
     mkdir -p "$dest"
     cp -R "$skill". "$dest/"                # mirror SKILL.md + any resource files/subdirs
     rm -f "$dest/.cck-generated"            # drop a stale marker if the source ever had one
@@ -245,6 +266,10 @@ convert_skills() {
     count=$((count + 1))
   done
   echo "  Skills: $outdir/ ($count skills — read by Codex, Zed, Amp)"
+  if [ "${#skipped[@]}" -gt 0 ]; then
+    echo "  WARNING: left alone, because this script didn't create them: ${skipped[*]}" >&2
+    echo "           The kit's skills with those names were not exported." >&2
+  fi
 }
 
 # Codex target: export the pieces that actually reach Codex — the discipline as
@@ -254,8 +279,8 @@ convert_codex() {
   build_discipline   # refreshes AGENTS.md (Codex reads it natively)
   convert_skills
   echo "  Codex: AGENTS.md refreshed (discipline as rules)"
-  echo "  Codex: hooks NOT ported — different input schema + repo-local bug openai/codex#17532."
-  echo "         The discipline survives as AGENTS.md rules; deterministic enforcement is Claude-Code-only."
+  echo "  Codex: hooks NOT exported — Codex has its own (https://learn.chatgpt.com/docs/hooks), but the kit's"
+  echo "         are written for Claude Code. The discipline reaches Codex as AGENTS.md rules."
 }
 
 # One-time inbound import: collect rules a project already has from OTHER tools and
@@ -325,11 +350,18 @@ if [ ! -f CLAUDE.md ]; then
   exit 1
 fi
 
-TARGET="${1:-all}"
+TARGET=""
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=true ;;
+    *) TARGET="${TARGET:-$arg}" ;;
+  esac
+done
+TARGET="${TARGET:-all}"
 
 case "$TARGET" in
   agents-md)
-    "$SCRIPT_DIR/gen-agents-md.sh" .
+    gen_agents_md
     ;;
   skills)
     convert_skills
@@ -352,7 +384,7 @@ case "$TARGET" in
     ;;
   *)
     echo "  Unknown target: $TARGET"
-    echo "  Usage: $0 [cursor|windsurf|aider|agents-md|skills|codex|all] | import"
+    echo "  Usage: $0 [cursor|windsurf|aider|agents-md|skills|codex|all] | import  [--force]"
     exit 1
     ;;
 esac

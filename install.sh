@@ -7,6 +7,7 @@
 #
 #   Or clone and run locally:
 #   ./install.sh [--template nextjs|node-api|python-fastapi|go|rust|django|dotnet] [--profile minimal|standard|strict]
+#   ./install.sh --skills-only [--upgrade] [--dry-run] [--uninstall]   # skills for other agents, in .agents/
 #
 
 set -euo pipefail
@@ -19,6 +20,10 @@ DIFF_MODE=false
 GITIGNORE=false
 WIKI=false
 HTML=false
+SKILLS_ONLY=false
+DRY_RUN=false
+UNINSTALL=false
+SO_STAGE=""
 TARGET_VERSION=""
 LOCAL_SOURCE=false
 DEST="$(pwd)"
@@ -980,6 +985,8 @@ cleanup() {
   # --diff's scratch copy and its log
   if [ -n "$PLAN_DIR" ]; then rm -rf "$PLAN_DIR"; fi
   if [ -n "$PREVIEW_LOG" ]; then rm -f "$PREVIEW_LOG"; fi
+  # --skills-only's staging copy
+  if [ -n "$SO_STAGE" ]; then rm -rf "$SO_STAGE"; fi
 }
 trap cleanup EXIT
 
@@ -1017,6 +1024,18 @@ while [[ $# -gt 0 ]]; do
       HTML=true
       shift
       ;;
+    --skills-only)
+      SKILLS_ONLY=true
+      shift
+      ;;
+    --dry-run|-n)
+      DRY_RUN=true
+      shift
+      ;;
+    --uninstall)
+      UNINSTALL=true
+      shift
+      ;;
     --version|-v)
       [ $# -ge 2 ] || error "--version requires an argument"
       TARGET_VERSION="$2"
@@ -1036,6 +1055,10 @@ while [[ $# -gt 0 ]]; do
       echo "  --gitignore, -g  Add kit files to .gitignore (keep kit local, don't push to repo)"
       echo "  --wiki           Add knowledge wiki module (personal knowledge base)"
       echo "  --html           Add HTML artifacts module (specs, reports, PR writeups as HTML)"
+      echo "  --skills-only    Only the skills, for agents other than Claude Code (Codex, Antigravity): writes .agents/skills/ and .agents/kits/code-kit/, nothing else"
+      echo "                     with --upgrade    update them; files you edited are kept"
+      echo "                     with --dry-run    show what would change"
+      echo "                     with --uninstall  remove them; files you edited are kept"
       echo "  --version, -v    Install a specific version (e.g., --version v1.0.0)"
       echo "  --help, -h       Show this help"
       echo ""
@@ -1055,12 +1078,28 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# --skills-only shares nothing with the full install (or with another kit): it
+# has its own folders and manifest, so it runs below, once the kit source is here.
+if [ "$SKILLS_ONLY" = true ]; then
+  if [ -n "$TEMPLATE" ] || [ "$PROFILE" != standard ] || [ "$WIKI" = true ] || [ "$HTML" = true ] || [ "$GITIGNORE" = true ] || [ "$DIFF_MODE" = true ]; then
+    error "--skills-only goes only with --upgrade, --dry-run, --uninstall and --version. To preview, use --dry-run."
+  fi
+  if [ "$UNINSTALL" = true ] && [ "$UPGRADE" = true ]; then
+    error "Use either --upgrade or --uninstall, not both."
+  fi
+elif [ "$DRY_RUN" = true ]; then
+  error "--dry-run needs --skills-only. To preview an upgrade of the full kit, use --diff."
+elif [ "$UNINSTALL" = true ]; then
+  error "--uninstall needs --skills-only. To remove the full kit, use uninstall.sh."
+fi
+
 # Another Claude kit here uses the same CLAUDE.md and hook names. The map alone
 # isn't enough to refuse: a repo can have its own DESIGN_MAP.md and no kit. So
 # each kit is two files only it ships; session-start.sh won't do, because this
 # kit installs one too.
 for pair in MARKETING_MAP.md:.claude/hooks/claim-scan.sh DESIGN_MAP.md:.claude/hooks/motion-gate.sh MANUSCRIPT_MAP.md:.claude/hooks/citation-gate.sh; do
   mark="${pair%%:*}"; hook="${pair#*:}"
+  [ "$SKILLS_ONLY" = false ] || break
   [ -e "$DEST/$mark" ] && [ -e "$DEST/$hook" ] || continue
   echo "install: this folder already has another Claude kit ($mark and $hook). Nothing was changed." >&2
   echo "Both kits use CLAUDE.md and the same hook names, so one kit's rules and checks would replace the other's." >&2
@@ -1138,7 +1177,7 @@ auto_detect_template() {
 
 # (Not in --diff mode: the preview's own upgrade run decides the template. Not on
 # --upgrade either: an existing CLAUDE.md keeps its own template — see below.)
-if [ -z "$TEMPLATE" ] && [ "$PROFILE" != "minimal" ] && [ "$DIFF_MODE" = false ] && [ "$UPGRADE" = false ]; then
+if [ -z "$TEMPLATE" ] && [ "$PROFILE" != "minimal" ] && [ "$DIFF_MODE" = false ] && [ "$UPGRADE" = false ] && [ "$SKILLS_ONLY" = false ]; then
   DETECTED_TEMPLATE=$(auto_detect_template "$DEST")
   if [ -n "$DETECTED_TEMPLATE" ]; then
     TEMPLATE="$DETECTED_TEMPLATE"
@@ -1161,14 +1200,20 @@ fi
 echo ""
 echo "  Claude Code Kit Installer"
 echo "  ========================="
-echo "  Profile: $PROFILE"
+if [ "$SKILLS_ONLY" = true ]; then
+  echo "  Skills only (.agents/)"
+else
+  echo "  Profile: $PROFILE"
+fi
 if [ -n "$TARGET_VERSION" ]; then
   echo "  Version: $TARGET_VERSION"
 fi
 echo ""
 
 # Check for existing files (skip for minimal — it doesn't copy these)
-if [ "$UPGRADE" = true ]; then
+if [ "$SKILLS_ONLY" = true ]; then
+  :
+elif [ "$UPGRADE" = true ]; then
   info "Upgrade mode — kit-managed files are updated; ones you edited are kept and reported; project files (tasks/, CODEBASE_MAP.md, overlays) are left alone"
 else
   EXISTING=()
@@ -1228,6 +1273,15 @@ fi
 KIT_VERSION="unknown"
 if [ -f "$CLONE_DIR/VERSION" ]; then
   KIT_VERSION=$(cat "$CLONE_DIR/VERSION" | sed 's/ *#.*//' | tr -d '[:space:]')
+fi
+
+if [ "$SKILLS_ONLY" = true ]; then
+  if [ ! -f "$CLONE_DIR/scripts/lib/skills-only.sh" ]; then
+    error "This kit version doesn't have --skills-only yet"
+  fi
+  . "$CLONE_DIR/scripts/lib/skills-only.sh"
+  if [ "$UNINSTALL" = true ]; then skills_only_uninstall; else skills_only_install; fi
+  exit 0
 fi
 
 # On --upgrade an existing CLAUDE.md keeps the template it came from — never one

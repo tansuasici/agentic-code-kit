@@ -85,6 +85,9 @@ jobs:
       - name: Refuse a folder holding another Claude kit
         run: bash scripts/test-other-kit.sh
 
+      - name: Skills-only install
+        run: bash scripts/test-skills-only.sh
+
   cli-test:
     name: CLI smoke test (npx entry point)
     strategy:

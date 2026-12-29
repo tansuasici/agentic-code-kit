@@ -63,6 +63,7 @@ check "Template Validation"     ./scripts/check-templates.sh
 check "KitBench"                ./scripts/run-bench.sh
 check "Install smoke test"      bash scripts/test-install.sh
 check "Other-kit refusal"       bash scripts/test-other-kit.sh
+check "Skills-only install"    bash scripts/test-skills-only.sh
 check "CLI smoke test"          bash scripts/test-cli.sh
 check "Manifest Sync"           ./scripts/sync-manifest.sh --check
 check "Scaffold Check"          ./scripts/check-scaffold.sh

@@ -134,7 +134,7 @@ It writes `.agents/skills/<skill>/` and `.agents/kits/code-kit/` (the docs and a
 
 `.agents/kits/code-kit/manifest` records a checksum for every file. A file you edited is never overwritten or removed, and a skill folder that is already there under the same name, yours or another kit's, is skipped with a warning.
 
-Seven skills are left out because they need Claude Code's hooks or the full install: `capabilities`, `lesson-refresh`, `lesson-resurface`, `mcp-audit`, `note`, `scorecard` and `verification-status`.
+`retro` is installed as `code-retro`, because the research kit has a skill with that name too. Seven skills are left out because they need Claude Code's hooks or the full install: `capabilities`, `lesson-refresh`, `lesson-resurface`, `mcp-audit`, `note`, `scorecard` and `verification-status`.
 
 ### npx CLI commands
 

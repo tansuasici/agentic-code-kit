@@ -53,8 +53,12 @@ s/are spawned in \*\*one message\*\* with multiple `Agent` tool calls/are starte
 s/\(`\/loop`, cron,/(cron,/
 s/\(e\.g\., `\/loop weekly` or a Friday cron\)/(e.g., a Friday cron)/
 s/\/loop (daily |weekly |monthly )? *\//\//g
+/^\/schedule /d
+s/^## Loop \/ Schedule Integration$/## Running it on a schedule/
 s/\(e\.g\., `\$ARGUMENTS`\)/(the text the user passed with it)/
 s/Automations and hook invocations/Automations/
+s/the WebFetch budget/the fetch budget/
+s/Confirm before WebFetch/Confirm before fetching/
 s/`WebFetch`|\*\*WebFetch\*\*|WebFetch/your web fetch tool/g
 s/User corrects Claude \| Claude discovers/User corrects the agent | The agent discovers/
 s/the whole CLAUDE\.md lifecycle/the whole lifecycle/
@@ -62,6 +66,13 @@ s/ \(per CLAUDE\.md "if something goes sideways"\)//
 s/Editing CLAUDE\.md is a kit-managed change;/That file belongs to the project;/
 s/correcting Claude/correcting the agent/
 s/that Claude Code can automatically load/that your agent can load automatically/
+
+s/(`\/open-pr` and|in) the code-reviewer/\1 the code review/
+s/`\/open-pr` and the code review flag/`\/open-pr` and code review flag/
+s/For removal, use the `dead-code-remover` agent which handles safe deletion with verification/For removal, delete one verified item at a time and run the tests after each/
+
+# --- Names two Claude kits use (SO_RENAMED in skills-only.sh) --------------------
+s/\/retro([^a-z\/-]|$)/\/code-retro\1/g
 
 # --- Paths ---------------------------------------------------------------------
 s/`\.claude\/hooks\/bar\.sh`/`scripts\/bar.sh`/

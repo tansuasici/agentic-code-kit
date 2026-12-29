@@ -32,6 +32,23 @@ SO_EXCLUDED=(
   "verification-status|reads the ledger the quality-gate hook writes"
 )
 
+# "<skill>|<name here>" — skill names another Claude kit uses too. All kits share
+# .agents/skills/, so these get a kit prefix whatever else is installed.
+# skills-only.sed rewrites the mentions. (note and scorecard clash as well, but
+# are left out above.)
+SO_RENAMED=(
+  "retro|code-retro"
+)
+
+# so_name <skill> — the name it is installed under.
+so_name() {
+  local e
+  for e in "${SO_RENAMED[@]}"; do
+    if [ "${e%%|*}" = "$1" ]; then echo "${e#*|}"; return 0; fi
+  done
+  echo "$1"
+}
+
 so_is_excluded() {
   local e
   for e in "${SO_EXCLUDED[@]}"; do
@@ -46,28 +63,30 @@ so_adapt() {
   sed -E -f "$CLONE_DIR/scripts/lib/skills-only.sed" "$1" > "$2"
 }
 
-# so_portable_frontmatter <file> — keep only name and description.
+# so_portable_frontmatter <file> <name> — keep only name (set to <name>) and description.
 so_portable_frontmatter() {
-  awk '
+  awk -v name="$2" '
     NR == 1 && $0 == "---" { fm = 1; print; next }
     fm && $0 == "---"      { fm = 0; print; next }
-    fm && !/^(name|description):/ { next }
+    fm && /^name:/ { print "name: " name; next }
+    fm && !/^description:/ { next }
     { print }
   ' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
 # so_stage <dir> — build everything the kit would install under <dir>.
 so_stage() {
-  local out="$1" kit="$1/$SO_KIT_DIR" dir name f
+  local out="$1" kit="$1/$SO_KIT_DIR" dir name as f
   mkdir -p "$kit"
   for dir in "$CLONE_DIR"/.claude/skills/*/; do
     name=$(basename "$dir")
     case "$name" in _*) continue ;; esac
     if [ ! -f "$dir/SKILL.md" ] || so_is_excluded "$name"; then continue; fi
+    as=$(so_name "$name")
     while IFS= read -r f; do
-      so_adapt "$f" "$out/.agents/skills/$name/${f#"$dir"}"
+      so_adapt "$f" "$out/.agents/skills/$as/${f#"$dir"}"
     done < <(find "$dir" -type f ! -name .DS_Store)
-    so_portable_frontmatter "$out/.agents/skills/$name/SKILL.md"
+    so_portable_frontmatter "$out/.agents/skills/$as/SKILL.md" "$as"
   done
 
   for name in mode-detection security-fp-precedents; do
@@ -192,6 +211,7 @@ so_prune_dirs() {
 so_print_excluded() {
   local e
   echo ""
+  info "Installed under another name, because two Claude kits use it: $(printf '%s\n' "${SO_RENAMED[@]}" | sed 's/|/ → /')"
   info "Left out, because they need Claude Code or the full install:"
   for e in "${SO_EXCLUDED[@]}"; do echo "       - ${e%%|*}: ${e#*|}"; done
 }
@@ -246,8 +266,9 @@ skills_only_install() {
     fi
     entries+=("$want"$'\t'"$rel")
     if [ "$DRY_RUN" != true ]; then
-      mkdir -p "$(dirname "$dest")"
-      tmp="$dest.tmp.$$"
+      # Not beside the target: a leftover there would look like the user's file.
+      mkdir -p "$(dirname "$dest")" "$DEST/$SO_KIT_DIR"
+      tmp="$DEST/$SO_KIT_DIR/.tmp.$$"
       cp "$src" "$tmp"
       mv "$tmp" "$dest"
     fi
@@ -276,7 +297,8 @@ skills_only_install() {
   done < <(so_manifest_paths)
 
   if [ "$DRY_RUN" != true ]; then
-    tmp="$DEST/$SO_MANIFEST.tmp.$$"
+    tmp="$DEST/$SO_KIT_DIR/.tmp.$$"
+    rm -f "${DEST:?}/$SO_KIT_DIR"/.tmp.*   # from a run that was stopped
     {
       echo "# Claude Code Kit --skills-only: what the kit wrote, as sha256<TAB>path. Don't edit."
       printf '%s\n' "${entries[@]}" | LC_ALL=C sort -t"$(printf '\t')" -k2
@@ -321,7 +343,7 @@ skills_only_uninstall() {
   if [ "$DRY_RUN" = true ]; then
     info "Dry run, nothing was changed. Files to remove: $removed"
   else
-    rm -f "$DEST/$SO_MANIFEST"
+    rm -f "${DEST:?}/$SO_MANIFEST" "${DEST:?}/$SO_KIT_DIR"/.tmp.*
     so_prune_dirs "$SO_MANIFEST"
     ok "Removed $removed files"
   fi

@@ -52,6 +52,9 @@ for name in $excluded; do
   check "README names it: $name" has "$readme" "\`$name\`"
 done
 
+check "retro is installed as code-retro, always" eval '[ ! -e "$E/.agents/skills/retro" ] && [ "$(sed -n 2p "$E/.agents/skills/code-retro/SKILL.md")" = "name: code-retro" ]'
+check "and every mention follows" eval '! grep -rqE "/retro([^a-z/-]|$)" "$E/.agents/skills" && grep -q "/code-retro" "$E/.agents/skills/pulse/SKILL.md"'
+
 echo "== content =="
 bad=""
 for f in "$E"/.agents/skills/*/SKILL.md; do
@@ -64,7 +67,7 @@ done
 check "frontmatter is name + description, valid as plain YAML$bad" [ -z "$bad" ]
 
 # Nothing Claude-only is left: paths, hook state, commands, tool names.
-left=$(cd "$E" && grep -rnE '\.claude|CLAUDE|\.hook-state|Claude Code|subagent_type|\bTask\(|WebFetch|/loop|\$ARGUMENTS|_shared/|tasks/lessons/_TEMPLATE|(^|[^./a-z-])(\./)?scripts/(doctor|note|convert|validate|lesson|migrate|statusline|gen-)|@docs@' .agents --exclude=manifest)
+left=$(cd "$E" && grep -rnE '\.claude|CLAUDE|\.hook-state|Claude Code|subagent_type|/schedule |the your|code-reviewer|qa-reviewer|dead-code-remover|\bTask\(|WebFetch|/loop|\$ARGUMENTS|_shared/|tasks/lessons/_TEMPLATE|(^|[^./a-z-])(\./)?scripts/(doctor|note|convert|validate|lesson|migrate|statusline|gen-)|@docs@' .agents --exclude=manifest)
 check "no Claude-only path, command or tool name" [ -z "$left" ]
 [ -z "$left" ] || printf '%s\n' "$left" | cut -c1-200
 
@@ -102,7 +105,7 @@ echo "New line from the kit." >> "$NEW/.claude/skills/debug/SKILL.md"
 echo "New line from the kit." >> "$NEW/.claude/skills/retro/SKILL.md"
 rm -rf "$NEW/.claude/skills/pulse" "$NEW/.claude/skills/web-read"
 cp -R "$NEW/.claude/skills/shape-spec" "$NEW/.claude/skills/brand-new"
-echo "my edit" >> "$E/.agents/skills/retro/SKILL.md"
+echo "my edit" >> "$E/.agents/skills/code-retro/SKILL.md"
 echo "my edit" >> "$E/.agents/skills/web-read/SKILL.md"
 echo "mine" > "$E/.agents/skills/debug/notes.md"
 SOURCE="$NEW"
@@ -116,13 +119,13 @@ so_run "$E" --upgrade
 check "--upgrade updates an untouched file" grep -q "New line from the kit" "$E/.agents/skills/debug/SKILL.md"
 check "--upgrade adds a new skill" [ -f "$E/.agents/skills/brand-new/SKILL.md" ]
 check "--upgrade removes a skill the kit dropped" [ ! -e "$E/.agents/skills/pulse" ]
-check "--upgrade keeps an edited file" eval 'grep -q "my edit" "$E/.agents/skills/retro/SKILL.md" && ! grep -q "New line from the kit" "$E/.agents/skills/retro/SKILL.md"'
-check "and reports it" has "$OUT" "- .agents/skills/retro/SKILL.md"
+check "--upgrade keeps an edited file" eval 'grep -q "my edit" "$E/.agents/skills/code-retro/SKILL.md" && ! grep -q "New line from the kit" "$E/.agents/skills/code-retro/SKILL.md"'
+check "and reports it" has "$OUT" "- .agents/skills/code-retro/SKILL.md"
 check "--upgrade keeps an edited file of a dropped skill" grep -q "my edit" "$E/.agents/skills/web-read/SKILL.md"
 before=$(snapshot "$E")
 so_run "$E" --upgrade
 check "a repeated --upgrade changes nothing" [ "$(snapshot "$E")" = "$before" ]
-check "an edited file is still known as edited" has "$OUT" "- .agents/skills/retro/SKILL.md"
+check "an edited file is still known as edited" has "$OUT" "- .agents/skills/code-retro/SKILL.md"
 SOURCE="$KIT"
 
 echo "== uninstall =="
@@ -130,7 +133,7 @@ before=$(snapshot "$E")
 so_run "$E" --uninstall --dry-run
 check "--uninstall --dry-run removes nothing" [ "$(snapshot "$E")" = "$before" ]
 so_run "$E" --uninstall
-check "--uninstall keeps only the user's files" [ "$(cd "$E" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./.agents/skills/debug/notes.md ./.agents/skills/retro/SKILL.md ./.agents/skills/web-read/SKILL.md " ]
+check "--uninstall keeps only the user's files" [ "$(cd "$E" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./.agents/skills/code-retro/SKILL.md ./.agents/skills/debug/notes.md ./.agents/skills/web-read/SKILL.md " ]
 so_run "$E" --uninstall
 check "--uninstall without an install fails" [ "$CODE" -ne 0 ]
 D=$(fresh); so_run "$D"; so_run "$D" --uninstall
@@ -162,18 +165,20 @@ check "--uninstall leaves the user's files" [ "$(outside "$P")" = "$before" ]
 check "--uninstall leaves the user's skills" [ "$(cd "$P/.agents" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./skills/debug/SKILL.md ./skills/mine/SKILL.md " ]
 
 # --- next to other kits ------------------------------------------------------------
-echo "== next to design-kit and playbook-kit =="
+echo "== next to other kits =="
 K=$(fresh)
 mkdir -p "$K/.claude/hooks" "$K/.agents/skills/design-review" "$K/.agents/kits/design-kit" "$K/.agents/kits/playbook-kit"
 printf 'x\n' | tee "$K/DESIGN_MAP.md" "$K/CLAUDE.md" > "$K/.claude/hooks/motion-gate.sh"
 echo "design kit's" > "$K/.agents/skills/design-review/SKILL.md"
 printf 'abc\t.agents/skills/design-review/SKILL.md\n' > "$K/.agents/kits/design-kit/manifest"
 echo "p" > "$K/.agents/kits/playbook-kit/manifest"
+for name in note retro scorecard research-retro; do mkdir -p "$K/.agents/skills/$name"; echo "research" > "$K/.agents/skills/$name/SKILL.md"; done
 before=$(snapshot "$K")
 so_run "$K"
 check "installs next to design-kit" [ "$CODE" -eq 0 ]
 check "the other kit's skill is left alone" [ "$(cat "$K/.agents/skills/design-review/SKILL.md")" = "design kit's" ]
 check "the clash names the owner" has "$OUT" "- design-review (installed by design-kit)"
+check "research-kit's skills don't clash" eval 'has "$OUT" "29 skills" && [ -f "$K/.agents/skills/code-retro/SKILL.md" ] && [ "$(cat "$K/.agents/skills/retro/SKILL.md")" = research ]'
 all=$(snapshot "$K")
 so_run "$K"
 check "a second run changes nothing" [ "$(snapshot "$K")" = "$all" ]
@@ -184,10 +189,13 @@ check "--uninstall restores the folder exactly" [ "$(snapshot "$K")" = "$before"
 echo "== safety =="
 L=$(fresh); mkdir -p "$L/.claude/skills" "$L/.agents"; echo "x" > "$L/.claude/skills/x"
 ln -s ../.claude/skills "$L/.agents/skills"
-before=$(snapshot "$L")
-so_run "$L"
-check "stops when .agents/skills is a symlink" [ "$CODE" -ne 0 ]
-check "and changes nothing" eval '[ "$(snapshot "$L")" = "$before" ] && [ "$(ls "$L/.claude/skills")" = x ]'
+L2=$(fresh); mkdir -p "$L2/.claude/skills"; echo "x" > "$L2/.claude/skills/x"; ln -s .claude "$L2/.agents"
+for d in "$L" "$L2"; do
+  before=$(snapshot "$d")
+  so_run "$d"
+  check "stops when $([ "$d" = "$L" ] && echo .agents/skills || echo .agents) links into .claude/" [ "$CODE" -ne 0 ]
+  check "and changes nothing" eval '[ "$(snapshot "$d")" = "$before" ] && [ "$(ls "$d/.claude/skills")" = x ]'
+done
 
 S=$(fresh); mkdir -p "$S/.agents/skills" "$S/elsewhere"; ln -s ../../elsewhere "$S/.agents/skills/debug"
 so_run "$S"
@@ -195,14 +203,28 @@ check "skips a skill folder that is a symlink" [ -z "$(ls -A "$S/elsewhere")" ]
 
 M=$(fresh); so_run "$M"; echo "precious" > "$M/keep.txt"
 h=$( (sha256sum "$M/keep.txt" 2>/dev/null || shasum -a 256 "$M/keep.txt") | cut -d' ' -f1)
+mkdir -p "$M/.agents/skills/mine"; echo mine > "$M/.agents/skills/mine/SKILL.md"   # keeps .agents/skills/.. resolvable
 printf '%s\t.agents/skills/../../keep.txt\n%s\tkeep.txt\n' "$h" "$h" >> "$M/.agents/kits/code-kit/manifest"
 so_run "$M" --uninstall
 check "a manifest path outside .agents/ is ignored" [ -f "$M/keep.txt" ]
 
-I=$(fresh); so_run "$I"; rm "$I/.agents/kits/code-kit/manifest" "$I/.agents/skills/retro/SKILL.md"
+Y=$(fresh); so_run "$Y"; mv "$Y/.agents/skills/debug/references" "$Y/shared"; ln -s ../../../shared "$Y/.agents/skills/debug/references"
+before=$(ls "$Y/shared")
+so_run "$Y" --uninstall
+check "doesn't delete through a linked subfolder" eval '[ -n "$before" ] && [ "$(ls "$Y/shared")" = "$before" ]'
+
+I=$(fresh); so_run "$I"; touch "$I/.agents/kits/code-kit/.tmp.4242"; rm "$I/.agents/kits/code-kit/manifest" "$I/.agents/skills/code-retro/SKILL.md"
 so_run "$I"
 check "picks up a run that stopped before the manifest" not has "$OUT" "Skipped"
-check "and completes it" [ -f "$I/.agents/skills/retro/SKILL.md" ]
+check "and completes it" eval '[ -f "$I/.agents/skills/code-retro/SKILL.md" ] && [ -z "$(find "$I" -name ".tmp.*")" ]'
+
+U=$(fresh); (cd "$U" && bash "$KIT/install.sh" --local "$KIT" && bash scripts/convert.sh skills) </dev/null >/dev/null 2>&1
+before=$(outside "$U"); all=$(snapshot "$U")
+so_run "$U"; so_run "$U" --upgrade
+check "next to a full install: nothing outside .agents/ changes" eval '[ "$CODE" -eq 0 ] && [ "$(outside "$U")" = "$before" ]'
+check "and convert.sh's skills are left alone" has "$OUT" "- debug (exported earlier by scripts/convert.sh"
+so_run "$U" --uninstall
+check "and --uninstall restores the folder exactly" [ "$(snapshot "$U")" = "$all" ]
 
 F=$(fresh)
 for flags in "--profile strict" "--wiki" "--diff" "--template go" "--upgrade --uninstall"; do
@@ -239,12 +261,17 @@ mkdir -p "$X/src/api" "$X/src/web"; echo "api" > "$X/src/api/CLAUDE.md"; echo "w
 check "a nested AGENTS.md of the project is kept" [ "$(cat "$X/src/api/AGENTS.md")" = "own" ]
 check "the other nested one is generated" grep -q "GENERATED from" "$X/src/web/AGENTS.md"
 echo "# Our rules" > "$X/AGENTS.md"; before=$(snapshot "$X")
-for cmd in "gen-agents-md.sh" "convert.sh codex" "convert.sh all"; do
+for cmd in "gen-agents-md.sh" "convert.sh agents-md" "convert.sh codex"; do
   # shellcheck disable=SC2086
   OUT=$(cd "$X" && bash scripts/$cmd 2>&1); CODE=$?
   check "$cmd stops at the project's AGENTS.md" eval '[ "$CODE" -ne 0 ] && has "$OUT" "--force"'
   check "$cmd changed nothing" [ "$(snapshot "$X")" = "$before" ]
 done
+OUT=$(cd "$X" && bash scripts/convert.sh all 2>&1); CODE=$?
+check "convert.sh all exports the rest and leaves AGENTS.md alone" eval '[ "$CODE" -eq 0 ] && grep -q "Protected" "$X/.cursor/rules/claude-code-kit.mdc" && [ "$(cat "$X/AGENTS.md")" = "# Our rules" ] && has "$OUT" "AGENTS.md: left alone"'
+mkdir -p "$X/.agents/skills/interrupted"; touch "$X/.agents/skills/interrupted/.cck-generated"
+(cd "$X" && bash scripts/convert.sh skills) >/dev/null 2>&1
+check "a half-finished export is swept" [ ! -e "$X/.agents/skills/interrupted" ]
 (cd "$X" && bash "$KIT/bin/cli.sh" generate agents-md --force) >/dev/null 2>&1
 check "--force replaces it" grep -q "GENERATED FILE" "$X/AGENTS.md"
 rm "$X/AGENTS.md"; ln -s CLAUDE.md "$X/AGENTS.md"; cp "$X/CLAUDE.md" "$work/claude.orig"

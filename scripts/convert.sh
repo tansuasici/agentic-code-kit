@@ -110,6 +110,7 @@ sweep_generated() {
 # itself — the universal cross-tool file.
 DISCIPLINE=""
 FORCE=false
+AGENTS_MD_NOTE="refreshed (universal standard)"
 
 # gen-agents-md.sh stops at an AGENTS.md the kit didn't generate; --force passes on.
 gen_agents_md() {
@@ -121,12 +122,23 @@ gen_agents_md() {
 }
 
 build_discipline() {
-  gen_agents_md >/dev/null
+  local src="AGENTS.md" tmp="" f
+  if ! gen_agents_md >/dev/null 2>&1; then
+    # The project has its own AGENTS.md: leave it, and generate a throwaway one.
+    tmp=$(mktemp -d)
+    for f in CLAUDE.md CLAUDE.project.md CODEBASE_MAP.md agent_docs/conventions.md; do
+      if [ -f "$f" ]; then mkdir -p "$tmp/$(dirname "$f")"; cp "$f" "$tmp/$f"; fi
+    done
+    if ! "$SCRIPT_DIR/gen-agents-md.sh" "$tmp" >/dev/null; then rm -rf "$tmp"; exit 1; fi
+    src="$tmp/AGENTS.md"
+    AGENTS_MD_NOTE="left alone — this kit didn't generate it (--force replaces it)"
+  fi
   DISCIPLINE=$(awk '
     /^## (Workflow|Protected Changes|Code Conventions)/ { p=1; print; next }
     /^## / { p=0 }
     p { print }
-  ' AGENTS.md)
+  ' "$src")
+  if [ -n "$tmp" ]; then rm -rf "$tmp"; fi
 }
 
 # --- Converters ---
@@ -258,11 +270,10 @@ convert_skills() {
       continue
     fi
     mkdir -p "$dest"
+    : > "$dest/.cck-generated"              # first, so a run that stops halfway is swept next time
     cp -R "$skill". "$dest/"                # mirror SKILL.md + any resource files/subdirs
-    rm -f "$dest/.cck-generated"            # drop a stale marker if the source ever had one
     # Strip the Claude-specific user-invocable key from the exported SKILL.md.
     grep -v '^user-invocable:' "$dest/SKILL.md" > "$dest/SKILL.md.tmp" && mv "$dest/SKILL.md.tmp" "$dest/SKILL.md"
-    : > "$dest/.cck-generated"
     count=$((count + 1))
   done
   echo "  Skills: $outdir/ ($count skills — read by Codex, Zed, Amp)"
@@ -276,7 +287,7 @@ convert_skills() {
 # AGENTS.md rules and the skills under .agents/skills. The hook layer does not
 # port (see the header NOTE), so we say so plainly rather than ship a no-op.
 convert_codex() {
-  build_discipline   # refreshes AGENTS.md (Codex reads it natively)
+  gen_agents_md >/dev/null   # Codex reads AGENTS.md natively
   convert_skills
   echo "  Codex: AGENTS.md refreshed (discipline as rules)"
   echo "  Codex: hooks NOT exported — Codex has its own (https://learn.chatgpt.com/docs/hooks), but the kit's"
@@ -373,13 +384,13 @@ case "$TARGET" in
     convert_import
     ;;
   cursor|windsurf|aider|all)
-    build_discipline   # generates/refreshes AGENTS.md + caches the core discipline
+    build_discipline   # refreshes AGENTS.md if it is the kit's + caches the core discipline
     case "$TARGET" in
       cursor)   convert_cursor ;;
       windsurf) convert_windsurf ;;
       aider)    convert_aider ;;
       all)      convert_cursor; convert_windsurf; convert_aider; convert_skills
-                echo "  AGENTS.md: refreshed (universal standard)" ;;
+                echo "  AGENTS.md: $AGENTS_MD_NOTE" ;;
     esac
     ;;
   *)

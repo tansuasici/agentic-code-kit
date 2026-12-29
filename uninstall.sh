@@ -196,8 +196,19 @@ if [ -z "$(file_hash "$BASELINE")" ]; then
   error "No sha256 tool found (sha256sum, shasum or python3), so the kit's files can't be told from yours. Nothing was removed."
 fi
 
-# The record sits in the project, so a path that leads out of it is ignored.
-RECORD=$(awk -F'\t' '!/^#/ && NF == 2 && $2 != "" && $2 !~ /^\// && $2 !~ /(^|\/)\.\.(\/|$)/' "$BASELINE")
+# The record sits in the project, where anyone can edit it: only a path the kit
+# installs to counts, and none that leads out of the project. Git may have checked
+# it out with CRLF line ends.
+KIT_ROOT_FILES="VERSION CLAUDE.md CODEBASE_MAP.md CLAUDE.project.md REVIEW.md WIKI.md ARTIFACTS.md"
+KIT_DIRS="agent_docs tasks scripts wiki raw-sources artifacts .claude/hooks .claude/agents .claude/skills .claude/extensions"
+KIT_CLAUDE_FILES=".claude/settings.json .claude/mcp-allowlist.txt.example .claude/commands.json.example"
+RECORD=$(awk -F'\t' -v files="$KIT_ROOT_FILES $KIT_CLAUDE_FILES" -v dirs="$KIT_DIRS" '
+  BEGIN { n = split(files, f, " "); for (i = 1; i <= n; i++) ours[f[i]] = 1; m = split(dirs, d, " ") }
+  { sub(/\r$/, "") }
+  /^#/ || NF != 2 || $2 ~ /(^|\/)\.\.(\/|$)/ { next }
+  { p = $2; sub(/\.kit-new(\.[0-9]+)?$/, "", p); ok = p in ours
+    for (i = 1; i <= m && !ok; i++) ok = index($2, d[i] "/") == 1 }
+  ok' "$BASELINE")
 PRESENT=()
 while IFS=$'\t' read -r _ rel; do
   if [ -n "$rel" ] && [ -f "$DEST/$rel" ] && [ ! -L "$DEST/$rel" ] && ! through_link "$rel"; then PRESENT+=("$rel"); fi
@@ -225,11 +236,9 @@ while IFS= read -r rel; do
   [ -n "$rel" ] || continue
   if ! kept_by_flag "$rel"; then OTHERS+=("$rel"); fi
 done < <(
-  cd "$DEST" && for p in VERSION CLAUDE.md CODEBASE_MAP.md CLAUDE.project.md REVIEW.md WIKI.md ARTIFACTS.md \
-      agent_docs tasks scripts wiki raw-sources artifacts .kit-backup \
-      .claude/hooks .claude/agents .claude/skills .claude/extensions .claude/settings.json; do
+  cd "$DEST" && for p in $KIT_ROOT_FILES $KIT_DIRS .claude/settings.json .kit-backup; do
     if [ -e "$p" ] || [ -L "$p" ]; then find "$p" ! -type d ! -name .DS_Store; fi
-  done | awk -F'\t' 'NR == FNR { if (NF == 2) known[$2] = 1; next } !($0 in known)' "$BASELINE" - | LC_ALL=C sort
+  done | awk -F'\t' 'NR == FNR { sub(/\r$/, ""); if (NF == 2) known[$2] = 1; next } !($0 in known)' "$BASELINE" - | LC_ALL=C sort
 )
 
 # --- Show it ---

@@ -35,6 +35,7 @@ MANIFEST_ENTRIES=()
 # an untouched kit file (safe to update) from a locally edited one (kept, reported).
 BASELINE_FILE=".kit-baseline"
 BASELINE_ENTRIES=()
+BASELINE_WRITTEN=false
 KNOWN_ENTRIES=()       # kit files found here that no .kit-baseline entry covers
 BASELINE_DROPPED=""  # path prefix whose old records baseline_write leaves out
 KIT_TEMPLATE_USED=""
@@ -735,12 +736,13 @@ for p in sys.argv[1:]:
 }
 
 # baseline_lookup <rel> — the hash the kit last installed at <rel>, from the
-# .kit-baseline the previous run left (rewritten only at the end of this run).
+# .kit-baseline the previous run left (rewritten only at the end of this run). Git
+# may have checked it out with CRLF line ends, so readers of it drop a trailing CR.
 # Without an entry there: the file's own hash if it is one an earlier kit shipped.
 baseline_lookup() {
   local h=""
   if [ -f "$DEST/$BASELINE_FILE" ]; then
-    h=$(awk -F'\t' -v p="$1" '!/^#/ && $2 == p { print $1; exit }' "$DEST/$BASELINE_FILE")
+    h=$(awk -F'\t' -v p="$1" '{ sub(/\r$/, "") } !/^#/ && $2 == p { print $1; exit }' "$DEST/$BASELINE_FILE")
   fi
   if [ -z "$h" ] && [ "${#KNOWN_ENTRIES[@]}" -gt 0 ]; then
     h=$(awk -F'\t' -v p="$1" '$2 == p { print $1; exit }' <<<"$(printf '%s\n' "${KNOWN_ENTRIES[@]}")")
@@ -762,7 +764,7 @@ find_known_files() {
     if [ "$rel" = VERSION ] && [ ! -f "$DEST/$MANIFEST_FILE" ]; then continue; fi
     paths+=("$rel")
     shipped+=("$rel $hashes ")
-  done < <(awk -F'\t' 'FILENAME == ARGV[1] { if (!/^#/) done[$2] = 1; next } !/^#/ && !($1 in done)' "$record" "$list")
+  done < <(awk -F'\t' '{ sub(/\r$/, "") } FILENAME == ARGV[1] { if (!/^#/) done[$2] = 1; next } !/^#/ && !($1 in done)' "$record" "$list")
   [ "${#paths[@]}" -gt 0 ] || return 0
   while IFS=$'\t' read -r h rel; do
     if [ -n "$h" ]; then KNOWN_ENTRIES+=("$h"$'\t'"$rel"); fi
@@ -778,7 +780,7 @@ find_known_files() {
 installed_version() {
   local v=""
   if [ -f "$DEST/$BASELINE_FILE" ]; then
-    v=$(awk -F'\t' '$1 == "#version" { print $2; exit }' "$DEST/$BASELINE_FILE")
+    v=$(awk -F'\t' '{ sub(/\r$/, "") } $1 == "#version" { print $2; exit }' "$DEST/$BASELINE_FILE")
   fi
   if [ -z "$v" ] && [ -f "$DEST/$MANIFEST_FILE" ] && [ -f "$DEST/VERSION" ]; then
     v=$(sed 's/ *#.*//' "$DEST/VERSION" | tr -d '[:space:]')
@@ -789,7 +791,7 @@ installed_version() {
 # baseline_template — the template the previous run recorded for CLAUDE.md.
 baseline_template() {
   [ -f "$DEST/$BASELINE_FILE" ] || return 0
-  awk -F'\t' '$1 == "#template" { print $2; exit }' "$DEST/$BASELINE_FILE"
+  awk -F'\t' '{ sub(/\r$/, "") } $1 == "#template" { print $2; exit }' "$DEST/$BASELINE_FILE"
 }
 
 # baseline_record <src> <rel> — record that the kit's <src> now sits at <rel>.
@@ -886,8 +888,8 @@ upgrade_file() {
   fi
   base=$(baseline_lookup "$rel")
   src_hash=$(file_hash "$src")
-  local_hash=$(file_hash "$dest")
-  if [ "$local_hash" = "$base" ]; then
+  local_hash=$(file_hash "$dest" 2>/dev/null) || local_hash=""  # unreadable: not known to be ours
+  if [ -n "$base" ] && [ "$local_hash" = "$base" ]; then
     replace_file "$src" "$dest"
     baseline_record "$src" "$rel"
     UP_UPDATED=$((UP_UPDATED + 1))
@@ -1033,9 +1035,10 @@ baseline_write() {
       if [ "${#KNOWN_ENTRIES[@]}" -gt 0 ]; then
         printf '%s\n' "${KNOWN_ENTRIES[@]}"
       fi
-    } | awk -F'\t' -v drop="$BASELINE_DROPPED" '!/^#/ && NF == 2 && !(drop != "" && index($2, drop) == 1) && !seen[$2]++' | LC_ALL=C sort -t "$(printf '\t')" -k2,2
+    } | awk -F'\t' -v drop="$BASELINE_DROPPED" '{ sub(/\r$/, "") } !/^#/ && NF == 2 && !(drop != "" && index($2, drop) == 1) && !seen[$2]++' | LC_ALL=C sort -t "$(printf '\t')" -k2,2
   } > "$tmp"
   mv "$tmp" "$DEST/$BASELINE_FILE"
+  BASELINE_WRITTEN=true
 }
 
 # print_upgrade_summary — what --upgrade did, so a quiet log can never hide files
@@ -1062,6 +1065,10 @@ print_upgrade_summary() {
 }
 
 cleanup() {
+  # Stopped halfway: record what was written, or the next run takes it for the user's.
+  if [ "$BASELINE_WRITTEN" = false ] && [ "${#BASELINE_ENTRIES[@]}" -gt 0 ]; then
+    baseline_write || true
+  fi
   # Only clean up if we cloned to a temp directory (not --local mode)
   if [ "$LOCAL_SOURCE" = false ] && [ -n "$CLONE_DIR" ] && [ -d "$CLONE_DIR" ]; then
     rm -rf "$CLONE_DIR"

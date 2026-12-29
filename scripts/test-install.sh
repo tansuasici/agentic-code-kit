@@ -742,6 +742,31 @@ LEFT=$(cd "$P" && find . -type f ! -name '.*.log' | sed 's|^\./||' | LC_ALL=C so
 MISSED=""; for f in $OWN; do grep -qF "$f" "$P/.uninstall.log" || MISSED="$MISSED $f"; done
 [ -z "$MISSED" ] && pass "it lists every file it kept" || fail "uninstall doesn't list:$MISSED"
 
+echo "== a damaged or unfinished record =="
+P="$XTMP/crlf"; fresh "$P"; echo "mine" > "$P/app.js"
+sed "s/\$/$(printf '\r')/" "$P/.kit-baseline" > "$P/x" && mv "$P/x" "$P/.kit-baseline"
+printf '%s\tapp.js\r\n' "$( (shasum -a 256 "$P/app.js" 2>/dev/null || sha256sum "$P/app.js") | cut -d' ' -f1)" >> "$P/.kit-baseline"
+(cd "$P" && bash "$KIT_ROOT/uninstall.sh" --force) >/dev/null 2>&1
+rm -f "$P/.install.log"
+[ "$(find "$P" -type f)" = "$P/app.js" ] && pass "CRLF line ends don't hide the kit's files, and a path the kit never writes stays" || fail "after uninstall: $(find "$P" -type f | head -3 | tr '\n' ' ')"
+
+# Stopped halfway: what it wrote must still be known as the kit's.
+P="$XTMP/stopped"; mkdir -p "$P"
+(cd "$P" && exec bash "$KIT_ROOT/install.sh" --local "$KIT_ROOT") >/dev/null 2>&1 </dev/null &
+PID=$!; n=0
+until [ -f "$P/.claude/hooks/session-start.sh" ] || [ "$n" -gt 300 ]; do sleep 0.1; n=$((n + 1)); done
+kill -TERM "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
+if [ -f "$P/.kit-manifest" ]; then fail "the install finished before it could be stopped"
+elif [ -f "$P/.kit-baseline" ] && grep -q 'CLAUDE.md$' "$P/.kit-baseline"; then pass "a stopped install leaves a record"
+else fail "a stopped install leaves no record"; fi
+
+if [ "$(id -u)" != 0 ]; then
+  P="$XTMP/unreadable"; fresh "$P"; echo "mine" > "$P/scripts/doctor.sh"; chmod 000 "$P/scripts/doctor.sh"
+  kit "$P" .up.log --upgrade && pass "an unreadable file doesn't stop an upgrade" || fail "upgrade failed: $(tail -2 "$P/.up.log")"
+  chmod 644 "$P/scripts/doctor.sh"
+  [ "$(cat "$P/scripts/doctor.sh")" = mine ] && pass "and it stays as it was" || fail "upgrade replaced an unreadable file"
+fi
+
 echo "== folders that already exist get what's missing =="
 # One file of the project's own in a folder used to keep every kit file out of it.
 P="$XTMP/partial"

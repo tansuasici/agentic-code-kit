@@ -45,13 +45,13 @@
 # them (.hook-state/quality-gate-roots, ADR-022) because a stop answers for the
 # whole session; a commit is made in one checkout, and that checkout's root is
 # the one this hook reads. A commit run from a sibling worktree therefore meets
-# that worktree's verdict only when CLAUDE_PROJECT_DIR points there — the same
-# limit as `git -C dir commit`, which the matcher misses outright.
+# that worktree's verdict only when CLAUDE_PROJECT_DIR points there. A commit with
+# `git -C dir` into another repository or worktree is let through: this project's
+# red checks say nothing about it.
 #
-# Matcher shared with conventional-commit.sh (`git\s+commit`), deliberately: two
-# hooks in the same array must not disagree about what a commit is. The blind
-# spots come with it — `git -C dir commit` is missed, the string inside
-# `echo "git commit"` matches.
+# Matcher shared with conventional-commit.sh (GIT_COMMIT in lib/json-parse.sh),
+# deliberately: two hooks in the same array must not disagree about what a commit
+# is. The blind spot comes with it: the string inside `echo "git commit"` matches.
 #
 
 set -uo pipefail
@@ -72,7 +72,7 @@ HOOK_LIB="$HOOK_DIR/lib"
 [ -r "$HOOK_LIB/json-parse.sh" ] || exit 0
 source "$HOOK_LIB/json-parse.sh"
 # An older or edited library without the matcher would miss every commit.
-if ! declare -F matches >/dev/null; then
+if ! declare -F matches >/dev/null || [ -z "${GIT_COMMIT:-}" ]; then
   [ "$STRICT" = "1" ] || exit 0
   echo "BLOCKED by commit-gate.sh: it needs a newer .claude/hooks/lib/json-parse.sh. Reinstall kit hooks (cck init --upgrade)." >&2
   exit 2
@@ -81,7 +81,7 @@ fi
 TOOL_NAME=$(parse_json_field "tool_name")
 [ "$TOOL_NAME" != "Bash" ] && exit 0
 COMMAND=$(parse_json_field "command")
-if ! matches "$COMMAND" -E 'git\s+commit'; then exit 0; fi
+if ! matches "$COMMAND" -E "$GIT_COMMIT"; then exit 0; fi
 
 # From here on this IS a check-in, so in strict an unexpected error must not read
 # as "clean" — the same fail-closed trap test-first-gate.sh arms only in strict.
@@ -120,6 +120,31 @@ NL=$'\n'
 
 rel() { case "$1" in "$ROOT"/*) printf '%s' "${1#"$ROOT"/}" ;; *) printf '%s' "$1" ;; esac; }
 dash() { [ "${1:--}" = "-" ] || printf ' (%s)' "$1"; }
+
+# commits_elsewhere — whether every commit in the command goes, with git -C, to
+# another checkout than this project's. A directory that can't be read counts as
+# this project's, so the commit is still checked.
+commits_elsewhere() {
+  local top here cwd seg dir at
+  top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null) || return 1
+  cwd=$(parse_json_field "cwd")
+  [ -d "$cwd" ] || cwd="$PWD"
+  while IFS= read -r seg; do
+    matches "$seg" -E '\s-C\s' || return 1
+    at="$cwd"
+    while IFS= read -r dir; do
+      dir=$(printf '%s\n' "$dir" | LC_ALL=C sed -E "s/^[[:space:]]*-C[[:space:]]+//;s/^\"(.*)\"\$/\1/;s/^'(.*)'\$/\1/;s/\\\\(.)/\1/g")
+      case "$dir" in
+        "~"|"~/"*) at="$HOME${dir#"~"}" ;;
+        /*) at="$dir" ;;
+        *) at="$at/$dir" ;;
+      esac
+    done < <(pick "$seg" -oE "\s-C\s+${_GIT_VALUE}")
+    here=$(git -C "$at" rev-parse --show-toplevel 2>/dev/null) || return 1
+    [ "$here" != "$top" ] || return 1
+  done < <(pick "$COMMAND" -oE "$GIT_COMMIT")
+}
+commits_elsewhere && exit 0
 
 RED=""     # checks that ran and did not pass
 STALE=""   # records that no longer cover the file's content

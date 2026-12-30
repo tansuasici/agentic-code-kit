@@ -18,7 +18,7 @@ if [ -z "$HOOK_LIB" ] || [ ! -f "$HOOK_LIB/json-parse.sh" ]; then
 fi
 source "$HOOK_LIB/json-parse.sh"
 # An older or edited library without the matcher would make every check a miss.
-if ! declare -F matches >/dev/null; then
+if ! declare -F matches >/dev/null || [ -z "${GIT_CMD:-}" ]; then
   echo "BLOCKED: $(basename "$0") needs a newer .claude/hooks/lib/json-parse.sh. Reinstall kit hooks (cck init --upgrade)." >&2
   exit 2
 fi
@@ -38,10 +38,8 @@ TOOL_NAME=$(parse_json_field "tool_name")
 COMMAND=$(parse_json_field "command")
 [ -z "$COMMAND" ] && exit 0
 
-# `git push` possibly preceded by global options like `git -c key=val push` or
-# `git -C dir push`. Matching the prefix means `git -c color.ui=always push
-# origin main` can't slip by.
-GIT_PUSH='git\s+(-[cC]\s+\S+\s+)*push'
+# `git push`, also behind global options (`git -c key=val push`, `git -C dir push`).
+GIT_PUSH="${GIT_CMD}push"
 
 # Judge each `git push` on its own arguments. Cut the command at every `;`, `&`
 # and `|` (so `&&`, `||`, pipes and backgrounding too) and keep only the pieces

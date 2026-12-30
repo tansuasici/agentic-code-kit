@@ -204,16 +204,85 @@ cache_case("a link there is replaced, the file behind it is not touched", linked
 cache_case("an outdated answer is replaced", outdated, lambda w, c: read(c) == PY3)
 cache_case("a folder there is left alone", lambda w, c: os.mkdir(c), lambda w, c: os.listdir(c) == [] and len(os.listdir(w)) == 1)
 
+print("== git behind global options ==")
+OPTIONS = ["", "-c user.name=x ", '-c user.name="A B" -c user.email=a@b.c ', "-c user.name='A B' ", '-c "user.name=A B" ',
+           "-c user.name=A\\ B ", '-c user.name="A \\"B\\" C" ', "-C /tmp/x ", '-C "/tmp/a b" ', "--no-pager ", "-P ",
+           "--git-dir=/tmp/x ", '--git-dir="/tmp/a b" ', "--git-dir /tmp/x --work-tree /tmp/x ", "-c a=b --no-pager -C /tmp "]
+def git_case(hook, command, want, work, env=None, note=""):
+    payload = {"tool_name": "Bash", "session_id": "s", "cwd": work, "tool_input": {"command": command}}
+    code = run(f".claude/hooks/{hook}.sh", payload, work, env)
+    report(code == want, f"{hook}: {command.replace(work, 'DIR')}{note}" + ("" if code == want else f" — exit {code}, not {want}"))
+work = tempfile.mkdtemp()
+for o in OPTIONS:
+    git_case(COMMIT, f'git {o}commit -m "update stuff"', 2, work)
+    git_case(COMMIT, f'git {o}commit -m "feat: add stuff"', 0, work)
+    git_case(PUSH, f"git {o}push origin main", 2, work)
+    git_case(PUSH, f"git {o}push origin feat/x", 0, work)
+    git_case(DANGER, f"git {o}reset --hard", 2, work)
+for command, want in [
+    ('git commit --message="update stuff"', 2),
+    ("git commit --message='update stuff'", 2),
+    ('git commit --message="feat: add stuff"', 0),
+    ("git commit -m update", 2),
+    ("git commit -am update && ls", 2),
+    ("(cd x && git commit -m update)", 2),
+    ("git commit --message=update", 2),
+    ("git commit --message update", 2),
+    ("git commit -m feat:\\ add\\ stuff", 0),
+    ('git commit -m feat:" add stuff"', 0),
+    ("git commit -m $MESSAGE", 0),
+    ("git commit --amend --no-edit", 0),
+    ("git commit -F message.txt && python3 -m pytest", 0),
+    ("python3 -m pytest && git commit -F message.txt", 0),
+    ("git commit -F - <<'EOF'\nfeat: add stuff\n\nrun python3 -m pytest\nEOF", 0),
+    ("git commit -m \"$(cat <<'EOF'\nfeat: add stuff\n\nrun python3 -m pytest\nEOF\n)\"", 0),
+    ('git commit-tree -m "update stuff" HEAD', 0),
+    ('git commit-graph write && gh release create -n "x" -m "update stuff"', 0),
+    ('git -c a=b log --grep "commit" -m "x"', 0),
+]:
+    git_case(COMMIT, command, want, work)
+shutil.rmtree(work, ignore_errors=True)
+
+base = os.path.realpath(tempfile.mkdtemp())
+work, other = base + "/a project", base + "/other repo"
+for d in (work, other):
+    os.makedirs(d + "/src")
+    subprocess.run(["git", "init", "-q", d], check=True)
+write(work + "/src/a.test.ts", "")
+os.mkdir(work + "/.hook-state")
+write(work + "/.hook-state/test-run-log.tsv", "s\tsrc/a.test.ts\tsrc/a.ts\tfailed\t1\tx\n")
+RED_TEST = " (red test here)"
+for command, want in [
+    ("git commit -m x", 2),
+    ("git -c user.name='A B' commit -m x", 2),
+    ("git --no-pager commit -m x", 2),
+    (f'git -C "{work}" commit -m x', 2),
+    ("git -C src commit -m x", 2),
+    ("git -C . commit -m x", 2),
+    (f'git -C "{other}" commit -m x', 0),
+    ('git -C "../other repo" commit -m x', 0),
+    ("git -C ../other\\ repo commit -m x", 0),
+    ("git -C .. -C 'other repo' commit -m x", 0),
+    (f'git -C "{other}" commit -m x && git commit -m x', 2),
+    ('git -C "$REPO" commit -m x', 2),
+    ("git -C /no/such/directory commit -m x", 2),
+    ("git commit -C HEAD", 2),
+    ("git commit-tree -m x HEAD", 0),
+]:
+    git_case("commit-gate", command, want, work, {"CCK_TEST_FIRST": "strict"}, RED_TEST)
+shutil.rmtree(base, ignore_errors=True)
+
 print("== a library from an older kit ==")
 old = tempfile.mkdtemp()
 shutil.copytree(".claude/hooks", old + "/hooks")
 with open(old + "/hooks/lib/json-parse.sh") as fh:
     lib = fh.read()
-with open(old + "/hooks/lib/json-parse.sh", "w") as fh:
-    fh.write(lib.replace("matches() {", "older() {"))
-for hook in (DANGER, PUSH, COMMIT, "commit-gate"):
-    code = run(f"{old}/hooks/{hook}.sh", {"tool_name": "Bash", "tool_input": {"command": "ls"}}, old, {"CCK_TEST_FIRST": "strict"})
-    report(code == 2, f"{hook} blocks instead of missing everything" + ("" if code == 2 else f" — exit {code}"))
+for missing, text in (("matcher", lib.replace("matches() {", "older() {")),
+                      ("git pattern", lib.replace("\nGIT_CMD=", "\nOLD_CMD=").replace("\nGIT_COMMIT=", "\nOLD_COMMIT=").replace("${GIT_CMD}", ""))):
+    write(old + "/hooks/lib/json-parse.sh", text)
+    for hook in (DANGER, PUSH, COMMIT, "commit-gate"):
+        code = run(f"{old}/hooks/{hook}.sh", {"tool_name": "Bash", "tool_input": {"command": "ls"}}, old, {"CCK_TEST_FIRST": "strict"})
+        report(code == 2, f"{hook} without the {missing} blocks instead of missing everything" + ("" if code == 2 else f" — exit {code}"))
 shutil.rmtree(old, ignore_errors=True)
 
 print(f"\ntest-guard-hooks: {failed} failed" if failed else "\ntest-guard-hooks: all passed")

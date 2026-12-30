@@ -18,7 +18,7 @@ if [ -z "$HOOK_LIB" ] || [ ! -f "$HOOK_LIB/json-parse.sh" ]; then
 fi
 source "$HOOK_LIB/json-parse.sh"
 # An older or edited library without the matcher would make every check a miss.
-if ! declare -F matches >/dev/null; then
+if ! declare -F matches >/dev/null || [ -z "${GIT_CMD:-}" ]; then
   echo "BLOCKED: $(basename "$0") needs a newer .claude/hooks/lib/json-parse.sh. Reinstall kit hooks (cck init --upgrade)." >&2
   exit 2
 fi
@@ -140,7 +140,7 @@ fi
 # GIT matches git as a word plus any global options before the subcommand
 # (git -C dir, git -c k=v, git -p, git --no-pager, git --work-tree dir), so
 # they can't hide it.
-GIT='(^|[^[:alnum:]_.-])git(\s+(-C|-c)\s+[^[:space:];&|]+|\s+-[pP]|\s+--(git-dir|work-tree|namespace)\s+[^[:space:];&|]+|\s+--[a-z-]+(=[^[:space:];&|]+)?)*\s+'
+GIT="(^|[^[:alnum:]_.-])${GIT_CMD}"
 # End of a word: whitespace, a separator, a redirect, a closing ) or backtick,
 # or the end of the command.
 EOW='([[:space:];&|<>)`]|$)'

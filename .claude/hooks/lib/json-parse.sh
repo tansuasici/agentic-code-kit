@@ -85,6 +85,15 @@ pick() {
   printf '%s\n' "$text" | LC_ALL=C grep "$@" || true
 }
 
+# GIT_CMD — git and any global options, up to the subcommand: "${GIT_CMD}push" also
+# finds git -C dir push, git --no-pager push and git -c user.name="A B" push. An
+# option's value is one shell word, with quoted parts and escaped characters.
+_GIT_VALUE="([^[:space:];&|]+|([^[:space:];&|\"'\\\\]|\\\\.|\"([^\"\\\\]|\\\\.)*\"|'[^']*')+)"
+GIT_CMD="git(\\s+(-C|-c|--git-dir|--work-tree|--namespace|--config-env|--attr-source)\\s+${_GIT_VALUE}|\\s+-[pP]|\\s+--[a-z-]+(=${_GIT_VALUE})?)*\\s+"
+# GIT_COMMIT — a git commit, for the hooks that check one. Not git commit-tree.
+# shellcheck disable=SC2034  # used by the hooks that source this file
+GIT_COMMIT="(^|[^[:alnum:]_.-])${GIT_CMD}commit([^[:alnum:]_-]|\$)"
+
 parse_json_field() {
   local field="${1:-}"
 

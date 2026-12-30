@@ -1,0 +1,19 @@
+{
+  "name": "s213-test-first-ignores-pipeline-groovy",
+  "setup_files": {
+    "vars/deploy.groovy": "def call() {}\n"
+  },
+  "hook": ".claude/hooks/test-first.sh",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{TMPROOT}/vars/deploy.groovy"
+    },
+    "session_id": "sess-a"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_empty": true
+  },
+  "notes": "Scala and Groovy owe a test only under src/main/: a Jenkins shared-library script has no test convention."
+}

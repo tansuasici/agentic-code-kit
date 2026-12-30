@@ -1,0 +1,13 @@
+{
+  "name": "s210-conventional-commit-allows-release",
+  "hook": ".claude/hooks/conventional-commit.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"release: 0.20.1 → 0.21.0\""
+    }
+  },
+  "expect": {
+    "exit_code": 0
+  }
+}

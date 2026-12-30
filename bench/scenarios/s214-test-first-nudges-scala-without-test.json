@@ -1,0 +1,21 @@
+{
+  "name": "s214-test-first-nudges-scala-without-test",
+  "setup_files": {
+    "src/main/scala/com/example/Calc.scala": "object Calc\n"
+  },
+  "hook": ".claude/hooks/test-first.sh",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{TMPROOT}/src/main/scala/com/example/Calc.scala"
+    },
+    "session_id": "sess-a"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_contains": [
+      "additionalContext",
+      "Calc.scala"
+    ]
+  }
+}

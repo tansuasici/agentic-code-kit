@@ -1,0 +1,20 @@
+{
+  "name": "s211-test-first-finds-deep-java-test",
+  "setup_files": {
+    "src/main/java/com/example/llm/providers/openai/chat/Client.java": "class Client {}\n",
+    "src/test/java/com/example/llm/providers/openai/chat/ClientTest.java": "class ClientTest {}\n"
+  },
+  "hook": ".claude/hooks/test-first.sh",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{TMPROOT}/src/main/java/com/example/llm/providers/openai/chat/Client.java"
+    },
+    "session_id": "sess-a"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_empty": true
+  },
+  "notes": "The test sits at the mirror path under src/test, deeper than any search from the test directory used to go."
+}

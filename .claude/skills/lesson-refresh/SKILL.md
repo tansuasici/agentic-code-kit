@@ -54,7 +54,7 @@ Not for:
 
 ### Phase 1.5: Graph signals (typed-relation read)
 
-Run `./scripts/lesson-graph.sh --check` and read the warnings it emits. Each warning is a deterministic signal the refresh should react to before consulting any other evidence:
+Run `"${CLAUDE_SKILL_DIR}/../../../scripts/lesson-graph.sh" --check` and read the warnings it emits. Each warning is a deterministic signal the refresh should react to before consulting any other evidence:
 
 | Graph warning | Verdict bias |
 |---|---|
@@ -67,7 +67,7 @@ Run `./scripts/lesson-graph.sh --check` and read the warnings it emits. Each war
 After Phase 1.5, regenerate the index unconditionally — even if no verdicts apply — so the *Active Rules By Topic* / *Recently Added* / *Superseded* sections stay fresh:
 
 ```bash
-./scripts/lesson-graph.sh
+"${CLAUDE_SKILL_DIR}/../../../scripts/lesson-graph.sh"
 ```
 
 ### Phase 2: Evidence Gathering

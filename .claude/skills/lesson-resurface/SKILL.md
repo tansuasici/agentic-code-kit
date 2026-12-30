@@ -15,13 +15,13 @@ Given a short task summary, return a ranked list of _pointers_ to lessons under 
 The deterministic loop (vocabulary discovery, scoring, supersession resolution, output formatting) lives in `scripts/lesson-resurface.sh`. The skill is a thin pass-through:
 
 ```bash
-scripts/lesson-resurface.sh "<task summary>"
+"${CLAUDE_SKILL_DIR}/../../../scripts/lesson-resurface.sh" "<task summary>"
 ```
 
 Or, if invoking without a CLI argument, set the env var:
 
 ```bash
-LESSON_QUERY="<task summary>" scripts/lesson-resurface.sh
+LESSON_QUERY="<task summary>" "${CLAUDE_SKILL_DIR}/../../../scripts/lesson-resurface.sh"
 ```
 
 Read the helper's stdout. It already emits the exact output format described under `## Output Format` below. **Do not** invent a different format — the helper is the source of truth.
@@ -128,15 +128,15 @@ Self-check before relying on results:
 
 ```bash
 # 1. Confirm the helper returns the kit's example lesson on a known topic
-./scripts/lesson-resurface.sh "scope-discipline"
+"${CLAUDE_SKILL_DIR}/../../../scripts/lesson-resurface.sh" "scope-discipline"
 # Expect: 1 result pointing at tasks/lessons/2026-04-15-example-tsconfig.md
 
 # 2. Confirm a vocabulary miss is silent
-./scripts/lesson-resurface.sh "unrelated nonsense words"
+"${CLAUDE_SKILL_DIR}/../../../scripts/lesson-resurface.sh" "unrelated nonsense words"
 # Expect: "No matching topics found in applies_to vocabulary..."
 
 # 3. Confirm env-var invocation works
-LESSON_QUERY="tooling" ./scripts/lesson-resurface.sh
+LESSON_QUERY="tooling" "${CLAUDE_SKILL_DIR}/../../../scripts/lesson-resurface.sh"
 # Expect: same result as (1) — both topics in the lesson's applies_to
 ```
 

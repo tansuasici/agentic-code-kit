@@ -88,6 +88,26 @@ echo "== convert codex =="
 ( cd "$TMP" && bash "$CLI" convert codex >/dev/null 2>&1 ) && pass "convert codex ran" || fail "convert codex failed"
 [ -s "$TMP/AGENTS.md" ] && pass "convert produced non-empty AGENTS.md" || fail "convert AGENTS.md missing/empty"
 [ -d "$TMP/.agents/skills" ] && pass "convert produced .agents/skills/" || fail ".agents/skills/ missing"
+grep -rq 'CLAUDE_SKILL_DIR' "$TMP/.agents/skills" && fail "an exported skill still uses \${CLAUDE_SKILL_DIR}" \
+  || pass "exported skills run the project's own scripts"
+
+# --- Scripts the skills run, in a project install and as a plugin --------------
+echo "== scripts the skills run =="
+while IFS= read -r ref; do
+  [ -f "$KIT_ROOT/.claude/skills/note/$ref" ] && grep -qxF "${ref#../../../}" "$KIT_ROOT/.kit-manifest" \
+    && pass "${ref#../../../} is there and is shipped" || fail "a skill runs $ref, which is missing or not shipped"
+done < <(grep -rhoE '\.\./\.\./\.\./scripts/[a-z-]+\.sh' "$KIT_ROOT/.claude/skills" | sort -u)
+bare=$(grep -rnE '^(LESSON_QUERY="[^"]*" )?(\./)?scripts/' "$KIT_ROOT/.claude/skills" --include=SKILL.md || true)
+[ -z "$bare" ] && pass "no skill runs a script by a project path" || fail "in a plugin install these don't exist: $bare"
+PROJ="$TMP/plugin-project"
+mkdir -p "$PROJ"
+( cd "$PROJ" && env -u CLAUDE_PROJECT_DIR bash "$KIT_ROOT/.claude/skills/note/../../../scripts/note.sh" finding "api_key=abcdef1234567890abcdef" ) >/dev/null 2>&1
+J="$PROJ/.hook-state/session-journal.md"
+if [ -f "$J" ] && ! grep -q 'abcdef1234567890' "$J"; then
+  pass "a note from the plugin lands in the project, with the secret masked"
+else
+  fail "a note from the plugin was not written, or its secret was not masked"
+fi
 
 # --- flag pass-through: init --profile strict reaches install.sh ------------
 echo "== init --profile strict (flag pass-through) =="

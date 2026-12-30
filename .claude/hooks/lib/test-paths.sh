@@ -55,6 +55,8 @@ _tp_candidates() {
     cs)    printf '%sTests.cs\n%sTest.cs\n' "$stem" "$stem" ;;
     java)  printf '%sTest.java\n%sTests.java\n%sIT.java\n' "$stem" "$stem" "$stem" ;;
     kt)    printf '%sTest.kt\n%sTests.kt\n' "$stem" "$stem" ;;
+    scala) printf '%sTest.scala\n%sTests.scala\n%sSpec.scala\n%sSuite.scala\n' "$stem" "$stem" "$stem" "$stem" ;;
+    groovy) printf '%sTest.groovy\n%sTests.groovy\n%sSpec.groovy\n' "$stem" "$stem" "$stem" ;;
     rb)    printf '%s_spec.rb\n%s_test.rb\n' "$stem" "$stem" ;;
     php)   printf '%sTest.php\n' "$stem" ;;
     swift) printf '%sTests.swift\n%sTest.swift\n' "$stem" "$stem" ;;
@@ -68,6 +70,7 @@ is_test_file() {
   case "$base" in
     *.test.*|*.spec.*|*_test.*|*-test.*|test_*.py|conftest.py) return 0 ;;
     *Test.cs|*Tests.cs|*Test.java|*Tests.java|*IT.java|*Test.kt|*Tests.kt) return 0 ;;
+    *Test.scala|*Tests.scala|*Spec.scala|*Suite.scala|*Test.groovy|*Tests.groovy|*Spec.groovy) return 0 ;;
     *_spec.rb|*Test.php|*Tests.swift|*Test.swift) return 0 ;;
   esac
   case "/$path/" in
@@ -93,6 +96,7 @@ test_file_name() {
   case "$base" in
     *.test.*|*.spec.*|*_test.*|*-test.*|test_*.py|*_spec.rb) return 0 ;;
     *Test.cs|*Tests.cs|*Test.java|*Tests.java|*IT.java|*Test.kt|*Tests.kt) return 0 ;;
+    *Test.scala|*Tests.scala|*Spec.scala|*Suite.scala|*Test.groovy|*Tests.groovy|*Spec.groovy) return 0 ;;
     *Test.php|*Tests.swift|*Test.swift) return 0 ;;
   esac
   return 1
@@ -107,6 +111,11 @@ test_source_candidate() {
   esac
   _tp_candidates x "$ext" >/dev/null 2>&1 || return 1
   ! is_test_file "$path" || return 1
+  # Scala and Groovy only in a Maven / Gradle source tree: outside one they are
+  # mostly build and pipeline scripts (project/*.scala, Jenkins vars/*.groovy).
+  case "$ext" in
+    scala|groovy) case "/$path" in */src/main/*) ;; *) return 1 ;; esac ;;
+  esac
   # Not behaviour of its own: type declarations, config, stories, barrels,
   # package scaffolding, generated and minified output.
   case "$base" in
@@ -129,22 +138,44 @@ test_source_candidate() {
   return 0
 }
 
-# _tp_dirs <dir> — <dir>, its test subdirectories, and the test directories of
-# up to four ancestors. One line per existing directory.
+# _tp_top <dir> — the highest directory worth looking in: the repository root, else
+# the project directory, else four levels up. Never past the first one found.
+_tp_top() {
+  local dir="$1" i=0 project="${CLAUDE_PROJECT_DIR:-}" fallback=""
+  while [ -n "$dir" ] && [ "$dir" != "/" ]; do
+    if [ -e "$dir/.git" ]; then
+      printf '%s\n' "$dir"
+      return 0
+    fi
+    [ "$i" -le 4 ] && fallback="$dir"
+    if [ "$dir" = "${project%/}" ]; then
+      fallback="$dir"
+      i=5
+    fi
+    i=$((i + 1))
+    case "$dir" in */*) dir="${dir%/*}" ;; *) break ;; esac
+  done
+  printf '%s\n' "$fallback"
+}
+
+# _tp_dirs <dir> — the test directories in <dir> and in its ancestors up to
+# _tp_top, nearest first. One line per existing directory.
 _tp_dirs() {
-  local dir="$1" i=0 sub
-  while [ -n "$dir" ] && [ "$dir" != "/" ] && [ "$i" -lt 5 ]; do
+  local dir="$1" top sub
+  top=$(_tp_top "$dir")
+  while [ -n "$dir" ] && [ "$dir" != "/" ]; do
     for sub in __tests__ __specs__ tests test spec specs Tests Test; do
       [ -d "$dir/$sub" ] && printf '%s\n' "$dir/$sub"
     done
-    i=$((i + 1))
-    dir=$(dirname "$dir")
+    [ "$dir" = "$top" ] && break
+    case "$dir" in */*) dir="${dir%/*}" ;; *) break ;; esac
   done
   return 0
 }
 
 # test_path_for <path> — print the related test file for <path>, if one exists.
-# The first match wins: the conventional name beside the file, else the first hit
+# The first match wins: the conventional name beside the file, else the mirror path
+# of a Maven / Gradle layout (src/main/… → src/test/…), else the first hit
 # in a test directory at or above it. A source file covered by several test files
 # is not something a path check can rank, so the rest are the full suite's job.
 test_path_for() {
@@ -165,6 +196,23 @@ test_path_for() {
     fi
   done < <(printf '%s\n' "$cands")
 
+  # Maven / Gradle: the same package under src/test. Exact, so it can't pick a
+  # test with the same name from another package.
+  case "$dir/" in
+    */src/main/*|src/main/*)
+      local mirror tail
+      tail="${dir##*src/main/}"
+      mirror="${dir%src/main/*}src/test/$tail"
+      while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        if [ -f "$mirror/$name" ]; then
+          printf '%s\n' "$mirror/$name"
+          return 0
+        fi
+      done < <(printf '%s\n' "$cands")
+      ;;
+  esac
+
   # Test directories at or above the file. One bounded find per directory, with
   # every candidate name in a single expression — a nudge must not cost a tree walk.
   command -v find >/dev/null 2>&1 || return 1
@@ -182,7 +230,7 @@ test_path_for() {
   local tdir hit
   while IFS= read -r tdir; do
     [ -n "$tdir" ] || continue
-    hit=$(find "$tdir" -maxdepth 4 -type f \( "${args[@]}" \) 2>/dev/null | head -1) || hit=""
+    hit=$(find "$tdir" -maxdepth 12 -name node_modules -prune -o -type f \( "${args[@]}" \) -print 2>/dev/null | head -1) || hit=""
     if [ -n "$hit" ] && [ "$hit" != "$path" ]; then
       printf '%s\n' "$hit"
       return 0

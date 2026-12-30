@@ -272,8 +272,9 @@ convert_skills() {
     mkdir -p "$dest"
     : > "$dest/.cck-generated"              # first, so a run that stops halfway is swept next time
     cp -R "$skill". "$dest/"                # mirror SKILL.md + any resource files/subdirs
-    # Strip the Claude-specific user-invocable key from the exported SKILL.md.
-    grep -v '^user-invocable:' "$dest/SKILL.md" > "$dest/SKILL.md.tmp" && mv "$dest/SKILL.md.tmp" "$dest/SKILL.md"
+    # Strip the Claude-specific user-invocable key, and point the kit's scripts at
+    # the project's own copy: only Claude Code fills in ${CLAUDE_SKILL_DIR}.
+    sed -e '/^user-invocable:/d' -e 's#${CLAUDE_SKILL_DIR}/../../../scripts/#./scripts/#g' "$dest/SKILL.md" > "$dest/SKILL.md.tmp" && mv "$dest/SKILL.md.tmp" "$dest/SKILL.md"
     count=$((count + 1))
   done
   echo "  Skills: $outdir/ ($count skills — read by Codex, Zed, Amp)"

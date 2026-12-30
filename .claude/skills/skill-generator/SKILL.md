@@ -95,7 +95,7 @@ Follow these principles when generating skills:
 After generating, run the skill validator:
 
 ```bash
-./scripts/validate-skills.sh
+"${CLAUDE_SKILL_DIR}/../../../scripts/validate-skills.sh"
 ```
 
 Fix any failures before reporting completion.
@@ -144,7 +144,7 @@ Before saving any generated skill:
 - [ ] Code examples use the project's actual stack and versions
 - [ ] Rules are testable (can be verified by lint, test, or review)
 - [ ] References actual file paths from the project where relevant
-- [ ] Ran `./scripts/validate-skills.sh` with no failures
+- [ ] Ran the skill validator with no failures
 
 ## Output Format
 

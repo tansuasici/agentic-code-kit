@@ -231,6 +231,11 @@ Each scenario runs in a **fresh temp directory** — no shared state between sce
 | s207 | `conventional-commit-allows-breaking` | `feat!: …` → allowed |
 | s208 | `conventional-commit-allows-scoped-breaking` | `feat(api)!: …` → allowed |
 | s209 | `conventional-commit-allows-revert` | `revert: …` → allowed |
+| s210 | `conventional-commit-allows-release` | `release: …` → allowed |
+| s211 | `test-first-finds-deep-java-test` | A test at the mirror path under `src/test`, eight levels down → no nudge |
+| s212 | `test-first-finds-deep-test-in-other-package` | A deep Kotlin test in another package → no nudge |
+| s213 | `test-first-ignores-pipeline-groovy` | Jenkins `vars/*.groovy` → no nudge |
+| s214 | `test-first-nudges-scala-without-test` | Scala source under `src/main` with no test → nudge |
 
 ## Add a scenario
 

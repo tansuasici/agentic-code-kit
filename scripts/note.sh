@@ -40,11 +40,16 @@ esac
 ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 
 # Redact secret values before the note is persisted (TAN-4733). Best-effort:
-# source the shared lib; fall back to a no-op passthrough if it isn't present.
-_REDACT_LIB="$ROOT/.claude/hooks/lib/redact-secrets.sh"
+# source the shared lib. It sits beside this script's own copy of the kit: in a
+# plugin install the project has none.
+_REDACT_LIB="$(cd "$(dirname "$0")/.." && pwd)/.claude/hooks/lib/redact-secrets.sh"
+[ -f "$_REDACT_LIB" ] || _REDACT_LIB="$ROOT/.claude/hooks/lib/redact-secrets.sh"
 # shellcheck source=/dev/null
 [ -f "$_REDACT_LIB" ] && . "$_REDACT_LIB"
-declare -F redact_secrets >/dev/null 2>&1 || redact_secrets() { cat; }
+if ! declare -F redact_secrets >/dev/null 2>&1; then
+  echo "note: redact-secrets.sh not found, so secrets in this note are not masked" >&2
+  redact_secrets() { cat; }
+fi
 TEXT=$(printf '%s' "$TEXT" | redact_secrets)
 
 STATE_DIR="$ROOT/.hook-state"

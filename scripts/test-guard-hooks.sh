@@ -3,7 +3,8 @@
 # test-guard-hooks.sh — the blocking hooks still block when no file can be written
 # and when the command is very long. A hook that crashes or times out doesn't block.
 # Also: stop-gate lets a session with nothing to verify end in that state, and the
-# secret and Unicode scans work without file(1).
+# secret and Unicode scans work without file(1), and the cached python3 answer never
+# writes through a link.
 #
 # Usage: ./scripts/test-guard-hooks.sh   (needs python3)
 #
@@ -176,6 +177,32 @@ for hook, name, command, want in [
     code = run(f".claude/hooks/{hook}.sh", {"tool_name": "Bash", "tool_input": {"command": command}}, work)
     report(code == want, f"{hook}: {name} ({time.monotonic() - start:.1f}s)" + ("" if code == want else f" — exit {code}, not {want}"))
 shutil.rmtree(work, ignore_errors=True)
+
+print("== the cached python3 answer ==")
+def cache_case(name, prepare, check):
+    work = tempfile.mkdtemp()
+    cache = os.path.join(work, "cck-python3-usable")
+    prepare(work, cache)
+    subprocess.run(["bash", "-c", 'source "$1"; python3_usable', "_", ".claude/hooks/lib/python3.sh"],
+                   env={**os.environ, "TMPDIR": work}, capture_output=True, timeout=LIMIT)
+    report(check(work, cache), name)
+    shutil.rmtree(work, ignore_errors=True)
+def write(path, text):
+    with open(path, "w") as fh:
+        fh.write(text)
+def read(path):
+    with open(path) as fh:
+        return fh.read().strip()
+PY3 = shutil.which("python3")
+def linked(work, cache):
+    write(work + "/mine", "my file")
+    os.symlink(work + "/mine", cache)
+def outdated(work, cache):
+    write(cache, "/old/python3")
+cache_case("it is written, with no temporary file left", lambda w, c: None, lambda w, c: read(c) == PY3 and len(os.listdir(w)) == 1)
+cache_case("a link there is replaced, the file behind it is not touched", linked, lambda w, c: read(w + "/mine") == "my file" and not os.path.islink(c) and read(c) == PY3)
+cache_case("an outdated answer is replaced", outdated, lambda w, c: read(c) == PY3)
+cache_case("a folder there is left alone", lambda w, c: os.mkdir(c), lambda w, c: os.listdir(c) == [] and len(os.listdir(w)) == 1)
 
 print("== a library from an older kit ==")
 old = tempfile.mkdtemp()

@@ -4,7 +4,7 @@
 # Validates commit messages follow conventional commit format
 #
 # Format: <type>[(scope)][!]: <description>   (! marks a breaking change)
-# Types: feat, fix, refactor, test, docs, chore, perf, ci, build, style, revert
+# Types: feat, fix, refactor, test, docs, chore, perf, ci, build, style, revert, release
 #
 
 set -euo pipefail
@@ -50,7 +50,7 @@ fi
 IFS= read -r FIRST_LINE < <(printf '%s\n' "$MSG")
 
 # Validate conventional commit format
-VALID_TYPES="feat|fix|refactor|test|docs|chore|perf|ci|build|style|revert"
+VALID_TYPES="feat|fix|refactor|test|docs|chore|perf|ci|build|style|revert|release"
 
 if ! matches "$FIRST_LINE" -E "^($VALID_TYPES)(\(.+\))?!?: .+"; then
   {
@@ -59,7 +59,7 @@ if ! matches "$FIRST_LINE" -E "^($VALID_TYPES)(\(.+\))?!?: .+"; then
     echo "  Got:      $FIRST_LINE"
     echo "  Expected: <type>[(scope)][!]: <description>   (! marks a breaking change)"
     echo ""
-    echo "  Valid types: feat, fix, refactor, test, docs, chore, perf, ci, build, style, revert"
+    echo "  Valid types: feat, fix, refactor, test, docs, chore, perf, ci, build, style, revert, release"
     echo ""
     echo "  Examples:"
     echo "    feat: add user search endpoint"

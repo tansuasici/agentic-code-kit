@@ -1,0 +1,21 @@
+{
+  "name": "s212-test-first-finds-deep-test-in-other-package",
+  "setup_files": {
+    ".git/HEAD": "ref: refs/heads/main\n",
+    "src/main/java/com/example/llm/providers/openai/chat/Client.kt": "class Client\n",
+    "src/test/kotlin/com/example/llm/providers/openai/it/ClientTest.kt": "class ClientTest\n"
+  },
+  "hook": ".claude/hooks/test-first.sh",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{TMPROOT}/src/main/java/com/example/llm/providers/openai/chat/Client.kt"
+    },
+    "session_id": "sess-a"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_empty": true
+  },
+  "notes": "No mirror path: the search goes up to the repository root and 12 levels down."
+}

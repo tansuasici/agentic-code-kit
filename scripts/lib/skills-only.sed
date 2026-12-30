@@ -26,8 +26,8 @@ s/ is an optional `\.claude\/extensions\/` adapter, deliberately out of core/ is
 s/ \(those go in `tasks\/lessons\/<YYYY-MM-DD>-<slug>\.md` using `tasks\/lessons\/_TEMPLATE\.md`\)/ (those go in `tasks\/lessons\/<YYYY-MM-DD>-<slug>.md`: what went wrong, why, and the rule)/
 s/ — see agent_docs\/skills\.md$//
 s/^After generating, run the skill validator:$/After generating, check that every skill has a `name` that matches its folder and a one-line `description`:/
-s/^\.\/scripts\/validate-skills\.sh$/head -4 .agents\/skills\/*\/SKILL.md/
-s/Ran `\.\/scripts\/validate-skills\.sh` with no failures/Every `name` matches its folder and every `description` is one line/
+s/^"\$\{CLAUDE_SKILL_DIR\}\/\.\.\/\.\.\/\.\.\/scripts\/validate-skills\.sh"$/head -4 .agents\/skills\/*\/SKILL.md/
+s/Ran the skill validator with no failures/Every `name` matches its folder and every `description` is one line/
 s/verbose conventions belong in `agent_docs\/conventions\.md` or/verbose conventions belong in the project's contributor docs or/
 s/^4\. Read any framework-specific docs in `agent_docs\/project\/`/4. Read any framework-specific docs in `docs\/`/
 s/crossed off\. See$/crossed off./

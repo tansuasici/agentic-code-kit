@@ -13,7 +13,7 @@ Append `<ISO8601> [<tag>] <text>` to `.hook-state/session-journal.md`. Tag MUST 
 ## Process
 
 ```bash
-scripts/note.sh <tag> <text>
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" <tag> <text>
 ```
 
 The helper validates the tag, ensures the `.hook-state/` dir + `.gitignore` exist, appends a timestamped line, and prints a confirmation with the new entry count.
@@ -44,9 +44,9 @@ When you discover something that:
 Examples:
 
 ```bash
-scripts/note.sh finding "qdrant client treats null filter as ANY, not none"
-scripts/note.sh decision "going with Drizzle over Prisma — see ADR-014 draft"
-scripts/note.sh summary "auth wired, billing endpoints next"
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" finding "qdrant client treats null filter as ANY, not none"
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" decision "going with Drizzle over Prisma — see ADR-014 draft"
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" summary "auth wired, billing endpoints next"
 ```
 
 Not for:
@@ -103,21 +103,21 @@ Never:
 
 ```bash
 # 1. Write a finding
-./scripts/note.sh finding "test observation"
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" finding "test observation"
 cat .hook-state/session-journal.md
 # Expect: one ISO8601 line with [finding] test observation
 
 # 2. Add a decision
-./scripts/note.sh decision "test choice"
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" decision "test choice"
 wc -l .hook-state/session-journal.md
 # Expect: 2
 
 # 3. Invalid tag is rejected
-./scripts/note.sh nonsense "ignored"
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" nonsense "ignored"
 # Expect: exit 2, stderr: "invalid tag 'nonsense'"
 
 # 4. Missing args rejected
-./scripts/note.sh finding
+"${CLAUDE_SKILL_DIR}/../../../scripts/note.sh" finding
 # Expect: exit 2, usage message
 ```
 

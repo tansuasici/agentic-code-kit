@@ -24,7 +24,7 @@
 #
 
 python3_usable() {
-  local py cache line
+  local py cache line tmp
   if [ -z "${_CCK_PYTHON3_USABLE:-}" ]; then
     _CCK_PYTHON3_USABLE=0
     py=$(command -v python3 2>/dev/null) || py=""
@@ -38,9 +38,13 @@ python3_usable() {
         _CCK_PYTHON3_USABLE=1
       elif python3 -c 'import fcntl, hashlib, json, tempfile' >/dev/null 2>&1; then
         _CCK_PYTHON3_USABLE=1
-        # In a subshell: on a full disk bash 3.2 keeps the unwritten text and puts
-        # it in front of the next output, here a list of project roots.
-        (printf '%s\n' "$py") 2>/dev/null >"$cache" || true
+        # Written to a new file and moved into place: a write to "$cache" itself
+        # would go through a link, or into a file someone else put there. In a
+        # subshell: on a full disk bash 3.2 keeps the unwritten text and puts it in
+        # front of the next output, here a list of project roots.
+        if [ ! -d "$cache" ] && tmp=$(mktemp "$cache.XXXXXX" 2>/dev/null); then
+          { (printf '%s\n' "$py") >"$tmp" && mv -f "$tmp" "$cache"; } 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
+        fi
       fi
     fi
   fi

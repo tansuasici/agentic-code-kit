@@ -1,6 +1,6 @@
 {
   "name": "@tansuasici/agentic-code-kit",
-  "version": "1.34.0",
+  "version": "1.34.1",
   "description": "Rules, hooks and skills that make an AI coding agent plan first, ask before it builds, and verify before it says done.",
   "license": "MIT",
   "repository": {
